@@ -4,11 +4,14 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const app=express(), root=path.dirname(fileURLToPath(import.meta.url));
-const db=new Database(process.env.DB_FILE || path.join(root,"data/juwairia.sqlite"));
+const dbFile=process.env.DB_FILE || path.join(root,"data/juwairia.sqlite");
+if(dbFile!==":memory:")mkdirSync(path.dirname(path.resolve(dbFile)),{recursive:true});
+const db=new Database(dbFile);
 const port=Number(process.env.PORT||3000);
 db.pragma("journal_mode = WAL");
 db.exec(`
@@ -23,7 +26,7 @@ app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"50kb"}));
 app.use("/api",rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}));
 const productList=()=>db.prepare("SELECT id,name,category,price,description FROM products WHERE active=1 ORDER BY id").all();
-const admin=(req,res,next)=>{const token=process.env.ADMIN_TOKEN;if(!token||!crypto.timingSafeEqual(Buffer.from(req.get("authorization")||""),Buffer.from("Bearer "+token)))return res.status(401).json({error:"Unauthorized"});next();};
+const admin=(req,res,next)=>{const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
 app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
 app.post("/api/orders",(req,res)=>{
