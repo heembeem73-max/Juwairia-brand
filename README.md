@@ -1,31 +1,32 @@
 # JUWAIRIA Store
 
-The existing JUWAIRIA storefront is preserved in `index.html`. This repository now includes a Node.js/Express foundation for real order submission and protected order viewing.
+The original storefront remains in `index.html`. The project now has a Node.js/Express API, persistent SQLite storage, server-side product pricing, checkout order creation, and a protected order dashboard.
 
 ## Run locally
 
 1. Install Node.js 20 or newer.
-2. In this folder run `npm install`.
-3. Copy `.env.example` to `.env` and set a private, random `ADMIN_TOKEN`.
-4. Run `npm run dev`.
-5. Open http://localhost:3000.
+2. Clone/download this repository and check out the `store-upgrade` branch.
+3. In the project folder run `npm install`.
+4. Copy `.env.example` to `.env`.
+5. Set `ADMIN_TOKEN` to a long random secret. Keep `.env` private; it is ignored by Git.
+6. Run `npm run dev`.
+7. Open http://localhost:3000. Admin dashboard: http://localhost:3000/admin.html.
 
-Health check: http://localhost:3000/api/health
+## Included
 
-## Current status
+- Original storefront design and product collection.
+- `GET /api/health` and `GET /api/products`.
+- `POST /api/orders`: validates customer data and cart, calculates prices from the server catalog, and stores orders in SQLite.
+- `GET /api/admin/orders`: protected by the admin token.
+- `PATCH /api/admin/orders/:id`: protected order-status updates.
+- Rate limiting, security headers, and private environment configuration.
 
-- Existing storefront UI: preserved.
-- API health endpoint: available.
-- Order submission endpoint: validates customer details and cart shape.
-- Admin order endpoint: protected by `ADMIN_TOKEN`.
-- Card payments: **not active yet**. Paymob credentials and a server-side payment-intent/verification flow are required before accepting online card payments. Never put gateway secrets in browser code or commit a real `.env` file.
-- Orders currently live in server memory and are lost when the server restarts. A persistent database is required before production.
-- Product prices must be moved to a server-controlled catalog before accepting paid orders.
+## Important before accepting real customers
 
-## API
+- Checkout currently supports **Cash on Delivery and InstaPay as manually confirmed methods**. It does not collect card details or claim a transfer is paid.
+- Card payments are not enabled. Create a merchant account with a supported Egyptian payment provider (such as Paymob), then implement its server-side payment-intent, callback/webhook signature verification, and payment status reconciliation using private credentials. Never place gateway secrets in browser code or commit `.env`.
+- The SQLite database is suitable for local testing or a single persistent server. Production hosting must provide persistent disk/managed database and backups.
+- Review privacy policy, returns, shipping fees, inventory/stock controls, tax/invoicing, customer notifications, and production deployment before launch.
+- Change the seeded product catalog and prices in `server.js` before taking orders if they are not the final approved prices.
 
-- `GET /api/health`
-- `POST /api/orders` with `customer`, `items`, and `paymentMethod` (`cod`, `instapay`, or `paymob`).
-- `GET /api/admin/orders` with `Authorization: Bearer <ADMIN_TOKEN>`.
-
-Do not use this starter for live payments or production orders until the remaining payment, database, inventory, privacy, and deployment work is complete.
+This repository is a working development foundation, not a declaration that card processing or production compliance is complete.
