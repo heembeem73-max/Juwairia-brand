@@ -24,7 +24,8 @@ const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
 for(const [col,def] of [["image_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 if(!count){const insert=db.prepare("INSERT INTO products(id,name,category,price,description) VALUES(?,?,?,?,?)");const tx=db.transaction(rows=>rows.forEach(p=>insert.run(...p)));tx(seed);}
 app.use(helmet({contentSecurityPolicy:false}));
-app.use(express.json({limit:"12mb"}));\nconst uploadDir=path.join(root,"uploads");mkdirSync(uploadDir,{recursive:true});
+app.use(express.json({limit:"12mb"}));
+const uploadDir=path.join(root,"uploads");mkdirSync(uploadDir,{recursive:true});
 app.use("/api",rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}));
 const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,compare_price,stock FROM products WHERE active=1 ORDER BY id").all();
 const admin=(req,res,next)=>{const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
