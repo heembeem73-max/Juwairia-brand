@@ -45,6 +45,20 @@ app.post("/api/orders",(req,res)=>{
  });save();
  res.status(201).json({orderId:id,status:"pending",total,currency:"EGP",message:"Order received. The store will contact you to confirm it."});
 });
+app.get("/api/admin/products",admin,(_req,res)=>res.json({products:db.prepare("SELECT id,name,category,price,description,active FROM products ORDER BY id DESC").all()}));
+app.post("/api/admin/products",admin,(req,res)=>{
+ const {name,category,price,description=""}=req.body||{};
+ if(typeof name!=="string"||!name.trim()||typeof category!=="string"||!category.trim()||!Number.isSafeInteger(Number(price))||Number(price)<0||typeof description!=="string")return res.status(400).json({error:"Enter a product name, category, valid price, and description."});
+ const r=db.prepare("INSERT INTO products(name,category,price,description,active) VALUES(?,?,?,?,1)").run(name.trim(),category.trim(),Number(price),description.trim());
+ res.status(201).json({id:r.lastInsertRowid});
+});
+app.patch("/api/admin/products/:id",admin,(req,res)=>{
+ const {name,category,price,description,active}=req.body||{};
+ if(typeof name!=="string"||!name.trim()||typeof category!=="string"||!category.trim()||!Number.isSafeInteger(Number(price))||Number(price)<0||typeof description!=="string"||![0,1,false,true].includes(active))return res.status(400).json({error:"Invalid product data."});
+ const r=db.prepare("UPDATE products SET name=?,category=?,price=?,description=?,active=? WHERE id=?").run(name.trim(),category.trim(),Number(price),description.trim(),active?1:0,req.params.id);
+ if(!r.changes)return res.status(404).json({error:"Product not found."});
+ res.json({ok:true});
+});
 app.get("/api/admin/orders",admin,(_req,res)=>{
  const orders=db.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500").all();
  const items=db.prepare("SELECT * FROM order_items WHERE order_id=?");
