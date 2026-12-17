@@ -16,6 +16,7 @@ const port=Number(process.env.PORT||3000);
 db.pragma("journal_mode = WAL");
 db.exec(`
 CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY,name TEXT NOT NULL,category TEXT NOT NULL,price INTEGER NOT NULL,description TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,customer_name TEXT NOT NULL,phone TEXT NOT NULL,address TEXT NOT NULL,payment_method TEXT NOT NULL,status TEXT NOT NULL,total INTEGER NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id TEXT NOT NULL REFERENCES orders(id),product_id INTEGER NOT NULL,name TEXT NOT NULL,unit_price INTEGER NOT NULL,quantity INTEGER NOT NULL);
 `);
@@ -31,6 +32,14 @@ const productList=()=>db.prepare("SELECT id,name,category,price,description,imag
 const admin=(req,res,next)=>{const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
 app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
+
+db.prepare("INSERT OR IGNORE INTO categories(name) SELECT DISTINCT category FROM products WHERE trim(category)<>''").run();
+app.get("/api/admin/categories",admin,(_req,res)=>res.json({categories:db.prepare("SELECT c.id,c.name,c.active,COUNT(p.id) product_count FROM categories c LEFT JOIN products p ON p.category=c.name GROUP BY c.id ORDER BY c.name COLLATE NOCASE").all()}));
+app.post("/api/admin/categories",admin,(req,res)=>{const name=typeof req.body?.name==="string"?req.body.name.trim():"";if(!name||name.length>60)return res.status(400).json({error:"Enter a category name (max 60 characters)."});try{const r=db.prepare("INSERT INTO categories(name) VALUES(?)").run(name);res.status(201).json({id:r.lastInsertRowid,name});}catch(e){if(String(e.message).includes("UNIQUE"))return res.status(409).json({error:"This category already exists."});throw e;}});
+app.patch("/api/admin/categories/:id",admin,(req,res)=>{const name=typeof req.body?.name==="string"?req.body.name.trim():"";if(!name||name.length>60)return res.status(400).json({error:"Enter a category name (max 60 characters)."});const current=db.prepare("SELECT name FROM categories WHERE id=?").get(req.params.id);if(!current)return res.status(404).json({error:"Category not found."});try{const tx=db.transaction(()=>{db.prepare("UPDATE categories SET name=? WHERE id=?").run(name,req.params.id);db.prepare("UPDATE products SET category=? WHERE category=?").run(name,current.name);});tx();res.json({ok:true});}catch(e){if(String(e.message).includes("UNIQUE"))return res.status(409).json({error:"This category already exists."});throw e;}});
+app.delete("/api/admin/categories/:id",admin,(req,res)=>{const c=db.prepare("SELECT name FROM categories WHERE id=?").get(req.params.id);if(!c)return res.status(404).json({error:"Category not found."});const n=db.prepare("SELECT COUNT(*) n FROM products WHERE category=?").get(c.name).n;if(n)return res.status(409).json({error:"Move or reassign the products in this category before deleting it."});db.prepare("DELETE FROM categories WHERE id=?").run(req.params.id);res.json({ok:true});});
+app.patch("/api/admin/inventory/:id",admin,(req,res)=>{const stock=Number(req.body?.stock);if(!Number.isSafeInteger(stock)||stock<0)return res.status(400).json({error:"Stock must be a whole number greater than or equal to zero."});const r=db.prepare("UPDATE products SET stock=? WHERE id=?").run(stock,req.params.id);if(!r.changes)return res.status(404).json({error:"Product not found."});res.json({ok:true,stock});});
+
 app.post("/api/orders",(req,res)=>{
  const {customer,items,paymentMethod}=req.body||{};
  if(!customer||typeof customer.name!=="string"||!customer.name.trim()||!/^01[0-9]{9}$/.test(customer.phone||"")||typeof customer.address!=="string"||!customer.address.trim())return res.status(400).json({error:"Enter your name, valid Egyptian mobile number, and delivery address."});
