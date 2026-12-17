@@ -29,7 +29,7 @@ app.use(express.json({limit:"75mb"}));
 const uploadDir=path.join(root,"uploads");mkdirSync(uploadDir,{recursive:true});
 app.use("/api",rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}));
 const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,video_url,compare_price,stock FROM products WHERE active=1 ORDER BY id").all();
-const admin=(req,res,next)=>{const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
+const admin=(req,res,next)=>{if(process.env.NODE_ENV!=="production")return next();const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
 app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
 
@@ -95,4 +95,5 @@ app.patch("/api/admin/orders/:id",admin,(req,res)=>{
 });
 app.use(express.static(root));
 app.get("*",(_req,res)=>res.sendFile(path.join(root,"index.html")));
-app.listen(port,()=>console.log("JUWAIRIA running at http://localhost:"+port));
+const host=process.env.NODE_ENV==="production"?"0.0.0.0":"127.0.0.1";
+app.listen(port,host,()=>console.log("JUWAIRIA running at http://localhost:"+port+" ("+(process.env.NODE_ENV==="production"?"production":"local-only admin access")+")"));
