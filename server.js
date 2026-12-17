@@ -65,7 +65,7 @@ app.post("/api/admin/upload",admin,(req,res)=>{
  const name=crypto.randomBytes(16).toString("hex")+"."+type.ext;writeFileSync(path.join(uploadDir,name),raw);res.status(201).json({url:"/uploads/"+name,type:type.kind,name,size:raw.length});
 });
 app.get("/api/admin/media",admin,(_req,res)=>{
- const media=readdirSync(uploadDir).filter(n=>/\\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(n)).map(name=>{const st=statSync(path.join(uploadDir,name));return {name,url:"/uploads/"+name,type:/\\.(mp4|webm)$/i.test(name)?"video":"image",size:st.size,created_at:st.mtime.toISOString()}}).sort((x,y)=>y.created_at.localeCompare(x.created_at));
+ const media=readdirSync(uploadDir).filter(n=>/\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(n)).map(name=>{const st=statSync(path.join(uploadDir,name));return {name,url:"/uploads/"+name,type:/\.(mp4|webm)$/i.test(name)?"video":"image",size:st.size,created_at:st.mtime.toISOString()}}).sort((x,y)=>y.created_at.localeCompare(x.created_at));
  res.json({media});
 });
 app.post("/api/admin/products",admin,(req,res)=>{
