@@ -37,8 +37,9 @@ if errorlevel 1 (
 )
 
 echo.
-echo Starting JUWAIRIA...
+echo Starting JUWAIRIA server without opening a browser...
 start "JUWAIRIA SERVER" cmd /k "cd /d ""%~dp0"" && npm run dev"
-timeout /t 3 /nobreak >nul
-start "" "http://localhost:3000"
+echo.
+echo Update complete. Store: http://localhost:3000
+ echo Admin: http://localhost:3000/admin/
 exit /b 0
