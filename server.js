@@ -4,7 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,13 +22,13 @@ CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY AUTOINCREMENT,orde
 `);
 const seed=[[1,"Nile Drop Necklace","Necklaces",2450,"18k gold-plated sterling silver, 42 cm"],[2,"Cartouche Pendant","Necklaces",3200,"Sterling silver, hand-engraved"],[3,"Lotus Statement Collar","Necklaces",5900,"Gold-plated brass, adjustable"],[4,"Scarab Studs","Earrings",1350,"Sterling silver, 8 mm"],[5,"Hoop Reverie","Earrings",1850,"18k gold-plated silver, 25 mm"],[6,"Ankh Drop Earrings","Earrings",2750,"Gold-plated silver, freshwater pearl"],[7,"Sphinx Signet Ring","Rings",2900,"Sterling silver, sizes 5–9"],[8,"Thin Band Trio","Rings",1650,"Gold-plated silver, set of three"],[9,"Heartline Ring","Rings",1950,"Sterling silver, rose quartz"],[10,"Papyrus Cuff","Bracelets",3400,"Gold-plated brass, adjustable"],[11,"Sunline Chain Bracelet","Bracelets",1550,"18k gold-plated silver, 18 cm"],[12,"Eye of Horus Set","Sets",4800,"Necklace and earrings, sterling silver"]];
 const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
-for(const [col,def] of [["image_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
+for(const [col,def] of [["image_url","TEXT"],["video_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 if(!count){const insert=db.prepare("INSERT INTO products(id,name,category,price,description) VALUES(?,?,?,?,?)");const tx=db.transaction(rows=>rows.forEach(p=>insert.run(...p)));tx(seed);}
 app.use(helmet({contentSecurityPolicy:false}));
-app.use(express.json({limit:"12mb"}));
+app.use(express.json({limit:"75mb"}));
 const uploadDir=path.join(root,"uploads");mkdirSync(uploadDir,{recursive:true});
 app.use("/api",rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}));
-const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,compare_price,stock FROM products WHERE active=1 ORDER BY id").all();
+const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,video_url,compare_price,stock FROM products WHERE active=1 ORDER BY id").all();
 const admin=(req,res,next)=>{const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
 app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
@@ -56,22 +56,28 @@ app.post("/api/orders",(req,res)=>{
  });save();
  res.status(201).json({orderId:id,status:"pending",total,currency:"EGP",message:"Order received. The store will contact you to confirm it."});
 });
-app.get("/api/admin/products",admin,(_req,res)=>res.json({products:db.prepare("SELECT id,name,category,price,description,active,image_url,compare_price,stock FROM products ORDER BY id DESC").all()}));
+app.get("/api/admin/products",admin,(_req,res)=>res.json({products:db.prepare("SELECT id,name,category,price,description,active,image_url,video_url,compare_price,stock FROM products ORDER BY id DESC").all()}));
+const mediaTypes={"image/png":{ext:"png",kind:"image",max:8*1024*1024},"image/jpeg":{ext:"jpg",kind:"image",max:8*1024*1024},"image/webp":{ext:"webp",kind:"image",max:8*1024*1024},"video/mp4":{ext:"mp4",kind:"video",max:50*1024*1024},"video/webm":{ext:"webm",kind:"video",max:50*1024*1024}};
 app.post("/api/admin/upload",admin,(req,res)=>{
- const {data,mime}=req.body||{};if(typeof data!=="string"||!/^data:image\/(png|jpeg|webp);base64,/.test(data)||!["image/png","image/jpeg","image/webp"].includes(mime))return res.status(400).json({error:"Choose a PNG, JPG, or WEBP image."});
- const raw=Buffer.from(data.split(",")[1],"base64");if(!raw.length||raw.length>8*1024*1024)return res.status(400).json({error:"Image must be smaller than 8 MB."});
- const ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[mime],name=crypto.randomBytes(16).toString("hex")+"."+ext;writeFileSync(path.join(uploadDir,name),raw);res.status(201).json({url:"/uploads/"+name});
+ const {data,mime}=req.body||{},type=mediaTypes[mime];
+ if(typeof data!=="string"||!type||!data.startsWith("data:"+mime+";base64,"))return res.status(400).json({error:"Choose PNG/JPG/WEBP images or MP4/WEBM videos."});
+ const raw=Buffer.from(data.split(",")[1],"base64");if(!raw.length||raw.length>type.max)return res.status(400).json({error:type.kind==="image"?"Image limit is 8 MB.":"Video limit is 50 MB."});
+ const name=crypto.randomBytes(16).toString("hex")+"."+type.ext;writeFileSync(path.join(uploadDir,name),raw);res.status(201).json({url:"/uploads/"+name,type:type.kind,name,size:raw.length});
+});
+app.get("/api/admin/media",admin,(_req,res)=>{
+ const media=readdirSync(uploadDir).filter(n=>/\\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(n)).map(name=>{const st=statSync(path.join(uploadDir,name));return {name,url:"/uploads/"+name,type:/\\.(mp4|webm)$/i.test(name)?"video":"image",size:st.size,created_at:st.mtime.toISOString()}}).sort((x,y)=>y.created_at.localeCompare(x.created_at));
+ res.json({media});
 });
 app.post("/api/admin/products",admin,(req,res)=>{
- const {name,category,price,description="",image_url=null,compare_price=null,stock=0}=req.body||{};
+ const {name,category,price,description="",image_url=null,video_url=null,compare_price=null,stock=0}=req.body||{};
  if(typeof name!=="string"||!name.trim()||typeof category!=="string"||!category.trim()||!Number.isSafeInteger(Number(price))||Number(price)<0||typeof description!=="string")return res.status(400).json({error:"Enter a product name, category, valid price, and description."});
- const r=db.prepare("INSERT INTO products(name,category,price,description,active,image_url,compare_price,stock) VALUES(?,?,?,?,1,?,?,?)").run(name.trim(),category.trim(),Number(price),description.trim(),image_url,compare_price===null?null:Number(compare_price),Math.max(0,Number(stock)||0));
+ const r=db.prepare("INSERT INTO products(name,category,price,description,active,image_url,video_url,compare_price,stock) VALUES(?,?,?,?,1,?,?,?,?)").run(name.trim(),category.trim(),Number(price),description.trim(),image_url,video_url,compare_price===null?null:Number(compare_price),Math.max(0,Number(stock)||0));
  res.status(201).json({id:r.lastInsertRowid});
 });
 app.patch("/api/admin/products/:id",admin,(req,res)=>{
- const {name,category,price,description,active,image_url=null,compare_price=null,stock=0}=req.body||{};
+ const {name,category,price,description,active,image_url=null,video_url=null,compare_price=null,stock=0}=req.body||{};
  if(typeof name!=="string"||!name.trim()||typeof category!=="string"||!category.trim()||!Number.isSafeInteger(Number(price))||Number(price)<0||typeof description!=="string"||![0,1,false,true].includes(active))return res.status(400).json({error:"Invalid product data."});
- const r=db.prepare("UPDATE products SET name=?,category=?,price=?,description=?,active=?,image_url=?,compare_price=?,stock=? WHERE id=?").run(name.trim(),category.trim(),Number(price),description.trim(),active?1:0,image_url,compare_price===null?null:Number(compare_price),Math.max(0,Number(stock)||0),req.params.id);
+ const r=db.prepare("UPDATE products SET name=?,category=?,price=?,description=?,active=?,image_url=?,video_url=?,compare_price=?,stock=? WHERE id=?").run(name.trim(),category.trim(),Number(price),description.trim(),active?1:0,image_url,video_url,compare_price===null?null:Number(compare_price),Math.max(0,Number(stock)||0),req.params.id);
  if(!r.changes)return res.status(404).json({error:"Product not found."});
  res.json({ok:true});
 });
