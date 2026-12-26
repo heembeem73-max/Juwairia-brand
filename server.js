@@ -142,6 +142,7 @@ app.patch("/api/admin/orders/:id",admin,(req,res)=>{
  if(!r.changes)return res.status(404).json({error:"Order not found."});
  res.json({ok:true});
 });
+app.use("/backups",(_req,res)=>res.sendStatus(404));
 app.use(express.static(root));
 app.get("*",(_req,res)=>res.sendFile(path.join(root,"index.html")));
 const host=process.env.NODE_ENV==="production"?"0.0.0.0":"127.0.0.1";
