@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title JUWAIRIA - GitHub Update
+title JUWAIRIA - Update Files Only
 cd /d "%~dp0"
 
 echo.
@@ -22,24 +22,41 @@ if not exist ".git" (
   exit /b 2
 )
 
-git pull --ff-only origin store-upgrade
-if errorlevel 1 (
-  echo Update failed. No reset was performed.
+echo Checking current branch...
+for /f "delims=" %%B in ('git branch --show-current') do set CURRENT_BRANCH=%%B
+if not "%CURRENT_BRANCH%"=="store-upgrade" (
+  echo ERROR: This folder is on branch "%CURRENT_BRANCH%".
+  echo Switch to store-upgrade before updating.
   pause
   exit /b 3
 )
 
-call npm install
+echo.
+echo Downloading the latest store and admin files...
+git pull --ff-only origin store-upgrade
 if errorlevel 1 (
-  echo Dependency installation failed.
+  echo.
+  echo UPDATE FAILED. Your local files were not reset or deleted.
   pause
   exit /b 4
 )
 
 echo.
-echo Starting JUWAIRIA server without opening a browser...
-start "JUWAIRIA SERVER" cmd /k "cd /d ""%~dp0"" && npm run dev"
+echo Checking project dependencies...
+call npm install
+if errorlevel 1 (
+  echo Dependency installation failed.
+  pause
+  exit /b 5
+)
+
 echo.
-echo Update complete. Store: http://localhost:3000
- echo Admin: http://localhost:3000/admin/
+echo ==========================================
+echo UPDATE COMPLETE
+echo Store: http://localhost:3000
+echo Admin: http://localhost:3000/admin/
+echo.
+echo Files updated only. No browser or server was opened.
+echo ==========================================
+pause
 exit /b 0
