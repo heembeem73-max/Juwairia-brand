@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY AUTOINCREMENT,name 
 CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,customer_name TEXT NOT NULL,phone TEXT NOT NULL,address TEXT NOT NULL,payment_method TEXT NOT NULL,status TEXT NOT NULL,total INTEGER NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id TEXT NOT NULL REFERENCES orders(id),product_id INTEGER NOT NULL,name TEXT NOT NULL,unit_price INTEGER NOT NULL,quantity INTEGER NOT NULL);
 `);
+db.exec(`CREATE TABLE IF NOT EXISTS finance_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_type TEXT NOT NULL CHECK(entry_type IN ('expense','capital')),amount REAL NOT NULL CHECK(amount>0),description TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
 db.exec(`CREATE TABLE IF NOT EXISTS store_content(key TEXT PRIMARY KEY,value TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS campaigns(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,code TEXT NOT NULL UNIQUE,discount_type TEXT NOT NULL,discount_value REAL NOT NULL,starts_at TEXT,ends_at TEXT,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
 const seed=[[1,"Nile Drop Necklace","Necklaces",2450,"18k gold-plated sterling silver, 42 cm"],[2,"Cartouche Pendant","Necklaces",3200,"Sterling silver, hand-engraved"],[3,"Lotus Statement Collar","Necklaces",5900,"Gold-plated brass, adjustable"],[4,"Scarab Studs","Earrings",1350,"Sterling silver, 8 mm"],[5,"Hoop Reverie","Earrings",1850,"18k gold-plated silver, 25 mm"],[6,"Ankh Drop Earrings","Earrings",2750,"Gold-plated silver, freshwater pearl"],[7,"Sphinx Signet Ring","Rings",2900,"Sterling silver, sizes 5–9"],[8,"Thin Band Trio","Rings",1650,"Gold-plated silver, set of three"],[9,"Heartline Ring","Rings",1950,"Sterling silver, rose quartz"],[10,"Papyrus Cuff","Bracelets",3400,"Gold-plated brass, adjustable"],[11,"Sunline Chain Bracelet","Bracelets",1550,"18k gold-plated silver, 18 cm"],[12,"Eye of Horus Set","Sets",4800,"Necklace and earrings, sterling silver"]];
 const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
@@ -96,6 +97,38 @@ app.put("/api/admin/content",admin,(req,res)=>{const allowed=["hero_title","hero
 app.get("/api/admin/campaigns",admin,(_req,res)=>res.json({campaigns:db.prepare("SELECT * FROM campaigns ORDER BY created_at DESC,id DESC").all()}));
 app.post("/api/admin/campaigns",admin,(req,res)=>{const b=req.body||{},name=String(b.name||"").trim(),code=String(b.code||"").trim().toUpperCase(),type=b.discount_type,value=Number(b.discount_value);if(!name||name.length>100||!/^[A-Z0-9_-]{3,30}$/.test(code)||!["percent","fixed"].includes(type)||!Number.isFinite(value)||value<=0||(type==="percent"&&value>100))return res.status(400).json({error:"Enter a valid campaign name, code and discount."});try{const r=db.prepare("INSERT INTO campaigns(name,code,discount_type,discount_value,starts_at,ends_at,active) VALUES(?,?,?,?,?,?,?)").run(name,code,type,value,b.starts_at||null,b.ends_at||null,b.active===false?0:1);res.status(201).json({id:r.lastInsertRowid});}catch(e){if(String(e.message).includes("UNIQUE"))return res.status(409).json({error:"That offer code already exists."});throw e;}});
 app.patch("/api/admin/campaigns/:id",admin,(req,res)=>{const r=db.prepare("UPDATE campaigns SET active=? WHERE id=?").run(req.body?.active?1:0,req.params.id);if(!r.changes)return res.status(404).json({error:"Campaign not found."});res.json({ok:true});});
+
+app.get("/api/admin/dashboard",admin,(req,res)=>{
+ const period=String(req.query.period||"all");
+ const filters={today:"date(created_at)=date('now','localtime')",week:"date(created_at)>=date('now','localtime','weekday 1','-7 days') AND date(created_at)<=date('now','localtime')",month:"date(created_at)>=date('now','localtime','start of month') AND date(created_at)<=date('now','localtime')",year:"date(created_at)>=date('now','localtime','start of year') AND date(created_at)<=date('now','localtime')",all:"1=1"};
+ if(!filters[period])return res.status(400).json({error:"Invalid dashboard period."});
+ const where=filters[period];
+ const sales=db.prepare("SELECT COALESCE(SUM(total),0) total,COUNT(*) orders,COALESCE(AVG(total),0) average FROM orders WHERE status='completed' AND "+where).get();
+ const orderCounts=db.prepare("SELECT COUNT(*) total,SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) delivered,SUM(CASE WHEN status IN ('pending','confirmed','processing','shipped') THEN 1 ELSE 0 END) pending,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) cancelled,COALESCE(SUM(CASE WHEN lower(payment_method) LIKE '%cod%' OR lower(payment_method) LIKE '%cash%' THEN CASE WHEN status IN ('pending','confirmed','processing','shipped') THEN total ELSE 0 END ELSE 0 END),0) pending_cod FROM orders WHERE "+where).get();
+ const sold=db.prepare("SELECT COALESCE(SUM(i.quantity),0) units,COALESCE(SUM(i.quantity*i.unit_price),0) revenue,COALESCE(SUM(i.quantity*COALESCE(p.wholesale_price,0)),0) cost FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON p.id=i.product_id WHERE o.status='completed' AND "+where.replaceAll("created_at","o.created_at")).get();
+ const finance=db.prepare("SELECT COALESCE(SUM(CASE WHEN entry_type='expense' THEN amount ELSE 0 END),0) expenses,COALESCE(SUM(CASE WHEN entry_type='capital' THEN amount ELSE 0 END),0) capital FROM finance_entries WHERE "+where).get();
+ const inventory=db.prepare("SELECT COALESCE(SUM(stock*wholesale_price),0) value FROM products WHERE active=1").get();
+ const recent=db.prepare("SELECT id,entry_type,amount,description,created_at FROM finance_entries WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 8").all();
+ res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sold.revenue)-Number(sold.cost),net_profit:Number(sold.revenue)-Number(sold.cost)-Number(finance.expenses),recent});
+});
+app.post("/api/admin/finance",admin,(req,res)=>{
+ const type=req.body?.entry_type,amount=Number(req.body?.amount),description=String(req.body?.description||"").trim();
+ if(!["expense","capital"].includes(type)||!Number.isFinite(amount)||amount<=0||amount>1000000000||!description||description.length>180)return res.status(400).json({error:"Enter a valid type, positive amount and description (max 180 characters)."});
+ const r=db.prepare("INSERT INTO finance_entries(entry_type,amount,description) VALUES(?,?,?)").run(type,amount,description);
+ res.status(201).json({id:r.lastInsertRowid,ok:true});
+});
+async function createDatabaseBackup(){
+ if(dbFile===":memory:")throw new Error("Backups require a file-based database.");
+ const dir=path.join(root,"backups");mkdirSync(dir,{recursive:true});
+ const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+ const target=path.join(dir,"juwairia-"+stamp+".sqlite");
+ await db.backup(target);
+ return {file:path.basename(target)};
+}
+app.post("/api/admin/backup",admin,async(_req,res)=>{
+ try{const backup=await createDatabaseBackup();res.status(201).json({ok:true,...backup});}
+ catch(e){res.status(500).json({error:"Backup failed: "+e.message});}
+});
 app.get("/api/admin/analytics",admin,(_req,res)=>{const summary=db.prepare("SELECT COUNT(*) orders,COALESCE(SUM(total),0) gross,COALESCE(AVG(total),0) average,COUNT(DISTINCT phone) customers FROM orders").get();const statuses=db.prepare("SELECT status,COUNT(*) count,COALESCE(SUM(total),0) value FROM orders GROUP BY status ORDER BY count DESC").all();const daily=db.prepare("SELECT substr(created_at,1,10) day,COUNT(*) orders,SUM(total) revenue FROM orders WHERE created_at>=date('now','-29 days') GROUP BY day ORDER BY day").all();const best=db.prepare("SELECT name,SUM(quantity) units,SUM(quantity*unit_price) revenue FROM order_items GROUP BY product_id,name ORDER BY units DESC LIMIT 10").all();const stock=db.prepare("SELECT COUNT(*) products,COALESCE(SUM(stock),0) units,SUM(CASE WHEN stock<=5 THEN 1 ELSE 0 END) low_stock FROM products WHERE active=1").get();res.json({summary,statuses,daily,best,stock});});
 app.get("/api/admin/orders",admin,(_req,res)=>{
  const orders=db.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500").all();
@@ -112,4 +145,4 @@ app.patch("/api/admin/orders/:id",admin,(req,res)=>{
 app.use(express.static(root));
 app.get("*",(_req,res)=>res.sendFile(path.join(root,"index.html")));
 const host=process.env.NODE_ENV==="production"?"0.0.0.0":"127.0.0.1";
-app.listen(port,host,()=>console.log("JUWAIRIA running at http://localhost:"+port+" ("+(process.env.NODE_ENV==="production"?"production":"local-only admin access")+")"));
+app.listen(port,host,()=>{console.log("JUWAIRIA running at http://localhost:"+port+" ("+(process.env.NODE_ENV==="production"?"production":"local-only admin access")+")");createDatabaseBackup().then(x=>console.log("Automatic database backup saved:",x.file)).catch(e=>console.error("Automatic database backup failed:",e.message));});
