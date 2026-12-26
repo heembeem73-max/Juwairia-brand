@@ -30,7 +30,7 @@ app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"75mb"}));
 const uploadDir=path.join(root,"uploads");mkdirSync(uploadDir,{recursive:true});
 app.use("/api",rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}));
-const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,video_url,compare_price,stock,gallery_json FROM products WHERE active=1 ORDER BY id").all();
+const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,video_url,compare_price,gallery_json FROM products WHERE active=1 ORDER BY id").all();
 const admin=(req,res,next)=>{if(process.env.NODE_ENV!=="production")return next();const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
 app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
