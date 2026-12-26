@@ -23,14 +23,14 @@ CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY AUTOINCREMENT,orde
 db.exec(`CREATE TABLE IF NOT EXISTS store_content(key TEXT PRIMARY KEY,value TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS campaigns(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,code TEXT NOT NULL UNIQUE,discount_type TEXT NOT NULL,discount_value REAL NOT NULL,starts_at TEXT,ends_at TEXT,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
 const seed=[[1,"Nile Drop Necklace","Necklaces",2450,"18k gold-plated sterling silver, 42 cm"],[2,"Cartouche Pendant","Necklaces",3200,"Sterling silver, hand-engraved"],[3,"Lotus Statement Collar","Necklaces",5900,"Gold-plated brass, adjustable"],[4,"Scarab Studs","Earrings",1350,"Sterling silver, 8 mm"],[5,"Hoop Reverie","Earrings",1850,"18k gold-plated silver, 25 mm"],[6,"Ankh Drop Earrings","Earrings",2750,"Gold-plated silver, freshwater pearl"],[7,"Sphinx Signet Ring","Rings",2900,"Sterling silver, sizes 5–9"],[8,"Thin Band Trio","Rings",1650,"Gold-plated silver, set of three"],[9,"Heartline Ring","Rings",1950,"Sterling silver, rose quartz"],[10,"Papyrus Cuff","Bracelets",3400,"Gold-plated brass, adjustable"],[11,"Sunline Chain Bracelet","Bracelets",1550,"18k gold-plated silver, 18 cm"],[12,"Eye of Horus Set","Sets",4800,"Necklace and earrings, sterling silver"]];
 const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
-for(const [col,def] of [["image_url","TEXT"],["video_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
+for(const [col,def] of [["image_url","TEXT"],["video_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"],["supplier_name","TEXT NOT NULL DEFAULT ''"],["wholesale_price","INTEGER NOT NULL DEFAULT 0"],["low_stock_threshold","INTEGER NOT NULL DEFAULT 5"],["gallery_json","TEXT NOT NULL DEFAULT '[]'"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 for(const [col,def] of [["discount","INTEGER NOT NULL DEFAULT 0"],["promo_code","TEXT"]]){try{db.exec("ALTER TABLE orders ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 if(!count){const insert=db.prepare("INSERT INTO products(id,name,category,price,description) VALUES(?,?,?,?,?)");const tx=db.transaction(rows=>rows.forEach(p=>insert.run(...p)));tx(seed);}
 app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"75mb"}));
 const uploadDir=path.join(root,"uploads");mkdirSync(uploadDir,{recursive:true});
 app.use("/api",rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}));
-const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,video_url,compare_price,stock FROM products WHERE active=1 ORDER BY id").all();
+const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,video_url,compare_price,stock,gallery_json FROM products WHERE active=1 ORDER BY id").all();
 const admin=(req,res,next)=>{if(process.env.NODE_ENV!=="production")return next();const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
 app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
@@ -60,7 +60,7 @@ app.post("/api/orders",(req,res)=>{
  });save();
  res.status(201).json({orderId:id,status:"pending",total,discount,promoCode:promoCode||null,currency:"EGP",message:"Order received. The store will contact you to confirm it."});
 });
-app.get("/api/admin/products",admin,(_req,res)=>res.json({products:db.prepare("SELECT id,name,category,price,description,active,image_url,video_url,compare_price,stock FROM products ORDER BY id DESC").all()}));
+app.get("/api/admin/products",admin,(_req,res)=>res.json({products:db.prepare("SELECT id,name,category,price,description,active,image_url,video_url,compare_price,stock,supplier_name,wholesale_price,low_stock_threshold,gallery_json FROM products ORDER BY id DESC").all()}));
 const mediaTypes={"image/png":{ext:"png",kind:"image",max:8*1024*1024},"image/jpeg":{ext:"jpg",kind:"image",max:8*1024*1024},"image/webp":{ext:"webp",kind:"image",max:8*1024*1024},"video/mp4":{ext:"mp4",kind:"video",max:50*1024*1024},"video/webm":{ext:"webm",kind:"video",max:50*1024*1024}};
 app.post("/api/admin/upload",admin,(req,res)=>{
  const {data,mime}=req.body||{},type=mediaTypes[mime];
@@ -72,16 +72,20 @@ app.get("/api/admin/media",admin,(_req,res)=>{
  const media=readdirSync(uploadDir).filter(n=>/\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(n)).map(name=>{const st=statSync(path.join(uploadDir,name));return {name,url:"/uploads/"+name,type:/\.(mp4|webm)$/i.test(name)?"video":"image",size:st.size,created_at:st.mtime.toISOString()}}).sort((x,y)=>y.created_at.localeCompare(x.created_at));
  res.json({media});
 });
+const productPayloadValid=b=>typeof b.name==="string"&&!!b.name.trim()&&typeof b.category==="string"&&!!b.category.trim()&&Number.isSafeInteger(Number(b.price))&&Number(b.price)>=0&&typeof (b.description??"")==="string"&&Number.isSafeInteger(Number(b.stock??0))&&Number(b.stock??0)>=0&&Number.isSafeInteger(Number(b.wholesale_price??0))&&Number(b.wholesale_price??0)>=0&&Number.isSafeInteger(Number(b.low_stock_threshold??5))&&Number(b.low_stock_threshold??5)>=0&&(b.supplier_name===undefined||typeof b.supplier_name==="string")&&(b.gallery_json===undefined||Array.isArray(b.gallery_json));
+const safeMediaUrl=v=>v===null||v===""||(typeof v==="string"&&/^\/uploads\/[a-zA-Z0-9._-]+$/.test(v));
 app.post("/api/admin/products",admin,(req,res)=>{
- const {name,category,price,description="",image_url=null,video_url=null,compare_price=null,stock=0}=req.body||{};
- if(typeof name!=="string"||!name.trim()||typeof category!=="string"||!category.trim()||!Number.isSafeInteger(Number(price))||Number(price)<0||typeof description!=="string")return res.status(400).json({error:"Enter a product name, category, valid price, and description."});
- const r=db.prepare("INSERT INTO products(name,category,price,description,active,image_url,video_url,compare_price,stock) VALUES(?,?,?,?,1,?,?,?,?)").run(name.trim(),category.trim(),Number(price),description.trim(),image_url,video_url,compare_price===null?null:Number(compare_price),Math.max(0,Number(stock)||0));
+ const b=req.body||{};
+ if(!productPayloadValid(b)||!safeMediaUrl(b.image_url??null)||!safeMediaUrl(b.video_url??null)||!(b.gallery_json||[]).every(safeMediaUrl))return res.status(400).json({error:"Check product details, prices, stock and uploaded media."});
+ const gallery=JSON.stringify((b.gallery_json||[]).filter(Boolean).slice(0,12));
+ const r=db.prepare("INSERT INTO products(name,category,price,description,active,image_url,video_url,compare_price,stock,supplier_name,wholesale_price,low_stock_threshold,gallery_json) VALUES(?,?,?,?,1,?,?,?,?,?,?,?,?)").run(b.name.trim(),b.category.trim(),Number(b.price),String(b.description||"").trim(),b.image_url||null,b.video_url||null,b.compare_price==null||b.compare_price===""?null:Number(b.compare_price),Number(b.stock||0),String(b.supplier_name||"").trim(),Number(b.wholesale_price||0),Number(b.low_stock_threshold??5),gallery);
  res.status(201).json({id:r.lastInsertRowid});
 });
 app.patch("/api/admin/products/:id",admin,(req,res)=>{
- const {name,category,price,description,active,image_url=null,video_url=null,compare_price=null,stock=0}=req.body||{};
- if(typeof name!=="string"||!name.trim()||typeof category!=="string"||!category.trim()||!Number.isSafeInteger(Number(price))||Number(price)<0||typeof description!=="string"||![0,1,false,true].includes(active))return res.status(400).json({error:"Invalid product data."});
- const r=db.prepare("UPDATE products SET name=?,category=?,price=?,description=?,active=?,image_url=?,video_url=?,compare_price=?,stock=? WHERE id=?").run(name.trim(),category.trim(),Number(price),description.trim(),active?1:0,image_url,video_url,compare_price===null?null:Number(compare_price),Math.max(0,Number(stock)||0),req.params.id);
+ const b=req.body||{};
+ if(!productPayloadValid(b)||![0,1,false,true].includes(b.active)||!safeMediaUrl(b.image_url??null)||!safeMediaUrl(b.video_url??null)||!(b.gallery_json||[]).every(safeMediaUrl))return res.status(400).json({error:"Invalid product data."});
+ const gallery=JSON.stringify((b.gallery_json||[]).filter(Boolean).slice(0,12));
+ const r=db.prepare("UPDATE products SET name=?,category=?,price=?,description=?,active=?,image_url=?,video_url=?,compare_price=?,stock=?,supplier_name=?,wholesale_price=?,low_stock_threshold=?,gallery_json=? WHERE id=?").run(b.name.trim(),b.category.trim(),Number(b.price),String(b.description||"").trim(),b.active?1:0,b.image_url||null,b.video_url||null,b.compare_price==null||b.compare_price===""?null:Number(b.compare_price),Number(b.stock||0),String(b.supplier_name||"").trim(),Number(b.wholesale_price||0),Number(b.low_stock_threshold??5),gallery,req.params.id);
  if(!r.changes)return res.status(404).json({error:"Product not found."});
  res.json({ok:true});
 });
