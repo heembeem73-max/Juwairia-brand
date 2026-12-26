@@ -108,8 +108,9 @@ app.get("/api/admin/dashboard",admin,(req,res)=>{
  const sold=db.prepare("SELECT COALESCE(SUM(i.quantity),0) units,COALESCE(SUM(i.quantity*i.unit_price),0) revenue,COALESCE(SUM(i.quantity*COALESCE(p.wholesale_price,0)),0) cost FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON p.id=i.product_id WHERE o.status='completed' AND "+where.replaceAll("created_at","o.created_at")).get();
  const finance=db.prepare("SELECT COALESCE(SUM(CASE WHEN entry_type='expense' THEN amount ELSE 0 END),0) expenses,COALESCE(SUM(CASE WHEN entry_type='capital' THEN amount ELSE 0 END),0) capital FROM finance_entries WHERE "+where).get();
  const inventory=db.prepare("SELECT COALESCE(SUM(stock*wholesale_price),0) value FROM products WHERE active=1").get();
+ const productSummary=db.prepare("SELECT COUNT(*) active_products,COALESCE(SUM(stock),0) stock_units,COALESCE(SUM(stock*price),0) retail_stock_value,COALESCE(SUM(CASE WHEN stock<=low_stock_threshold THEN 1 ELSE 0 END),0) low_stock_products FROM products WHERE active=1").get();
  const recent=db.prepare("SELECT id,entry_type,amount,description,created_at FROM finance_entries WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 8").all();
- res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sold.revenue)-Number(sold.cost),net_profit:Number(sold.revenue)-Number(sold.cost)-Number(finance.expenses),recent});
+ res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,products:productSummary,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sold.revenue)-Number(sold.cost),net_profit:Number(sold.revenue)-Number(sold.cost)-Number(finance.expenses),recent});
 });
 app.post("/api/admin/finance",admin,(req,res)=>{
  const type=req.body?.entry_type,amount=Number(req.body?.amount),description=String(req.body?.description||"").trim();
