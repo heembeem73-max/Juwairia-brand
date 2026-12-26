@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JUWAIRIA · Admin</title><style>
+:root{font-family:Arial,sans-serif;color:#24211e;background:#f7f5f0}*{box-sizing:border-box}body{margin:0;padding:28px;max-width:1100px;margin:auto}h1{font-family:Georgia,serif;font-weight:400}button,input,select{font:inherit;padding:11px;border:1px solid #ccc;background:white}button{cursor:pointer;background:#24211e;color:white;border:0}input{min-width:0;width:min(420px,100%)}.bar,.order{background:white;padding:18px;margin:14px 0;border:1px solid #e7e2d9}.bar{display:flex;gap:10px;flex-wrap:wrap}.order header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.muted{color:#777;font-size:13px}.error{color:#a22}.items{padding-left:20px}select{margin-top:10px}.hidden{display:none}
+</style></head><body><h1>JUWAIRIA <span class="muted">/ Store administration</span></h1>
+<p class="muted">Private order dashboard. Keep your admin token secret and sign out on shared devices.</p>
+<section class="bar" id="login"><input id="token" type="password" placeholder="Admin token" autocomplete="current-password"><button id="connect">View orders</button></section>
+<p id="message" role="status" class="muted"></p><main id="orders"></main>
+<script>
+const $=s=>document.querySelector(s), statuses=["pending","confirmed","processing","shipped","completed","cancelled"];
+let auth=sessionStorage.getItem("jw_admin_token")||"";
+$("#token").value=auth;
+async function load(){auth=$("#token").value.trim();if(!auth){$("#message").textContent="Enter your admin token.";return}$("#message").textContent="Loading orders…";try{const r=await fetch("/api/admin/orders",{headers:{Authorization:"Bearer "+auth}}),d=await r.json();if(!r.ok)throw Error(d.error||"Could not load orders");sessionStorage.setItem("jw_admin_token",auth);$("#message").textContent=d.orders.length+" orders";$("#orders").innerHTML=d.orders.map(o=>`<article class="order"><header><b>${o.id}</b><b>EGP ${Number(o.total).toLocaleString("en-EG")}</b></header><p>${esc(o.customer_name)} · ${esc(o.phone)}</p><p>${esc(o.address)}</p><p class="muted">${new Date(o.created_at).toLocaleString()} · ${esc(o.payment_method)}</p><ul class="items">${o.items.map(i=>"<li>"+esc(i.name)+" × "+i.quantity+" — EGP "+Number(i.unit_price*i.quantity).toLocaleString("en-EG")+"</li>").join("")}</ul><label>Status <select data-id="${o.id}">${statuses.map(s=>'<option '+(s===o.status?'selected':'')+'>'+s+'</option>').join("")}</select></label></article>`).join("")||"<p>No orders yet.</p>"}catch(e){$("#message").textContent=e.message;$("#message").className="error";sessionStorage.removeItem("jw_admin_token")}}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("#connect").onclick=load;$("#token").addEventListener("keydown",e=>{if(e.key==="Enter")load()});
+$("#orders").addEventListener("change",async e=>{if(!e.target.matches("select[data-id]"))return;const el=e.target;el.disabled=true;try{const r=await fetch("/api/admin/orders/"+encodeURIComponent(el.dataset.id),{method:"PATCH",headers:{Authorization:"Bearer "+auth,"Content-Type":"application/json"},body:JSON.stringify({status:el.value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Update failed");$("#message").textContent="Order status updated."}catch(err){$("#message").textContent=err.message;load()}finally{el.disabled=false}});
+if(auth)load();
+</script></body></html>

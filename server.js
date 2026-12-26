@@ -1,0 +1,150 @@
+import "dotenv/config";
+import express from "express";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import Database from "better-sqlite3";
+import crypto from "node:crypto";
+import { mkdirSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const app=express(), root=path.dirname(fileURLToPath(import.meta.url));
+const dbFile=process.env.DB_FILE || path.join(root,"data/juwairia.sqlite");
+if(dbFile!==":memory:")mkdirSync(path.dirname(path.resolve(dbFile)),{recursive:true});
+const db=new Database(dbFile);
+const port=Number(process.env.PORT||3000);
+db.pragma("journal_mode = WAL");
+db.exec(`
+CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY,name TEXT NOT NULL,category TEXT NOT NULL,price INTEGER NOT NULL,description TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,customer_name TEXT NOT NULL,phone TEXT NOT NULL,address TEXT NOT NULL,payment_method TEXT NOT NULL,status TEXT NOT NULL,total INTEGER NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id TEXT NOT NULL REFERENCES orders(id),product_id INTEGER NOT NULL,name TEXT NOT NULL,unit_price INTEGER NOT NULL,quantity INTEGER NOT NULL);
+`);
+db.exec(`CREATE TABLE IF NOT EXISTS finance_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_type TEXT NOT NULL CHECK(entry_type IN ('expense','capital')),amount REAL NOT NULL CHECK(amount>0),description TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+db.exec(`CREATE TABLE IF NOT EXISTS store_content(key TEXT PRIMARY KEY,value TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS campaigns(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,code TEXT NOT NULL UNIQUE,discount_type TEXT NOT NULL,discount_value REAL NOT NULL,starts_at TEXT,ends_at TEXT,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+const seed=[[1,"Nile Drop Necklace","Necklaces",2450,"18k gold-plated sterling silver, 42 cm"],[2,"Cartouche Pendant","Necklaces",3200,"Sterling silver, hand-engraved"],[3,"Lotus Statement Collar","Necklaces",5900,"Gold-plated brass, adjustable"],[4,"Scarab Studs","Earrings",1350,"Sterling silver, 8 mm"],[5,"Hoop Reverie","Earrings",1850,"18k gold-plated silver, 25 mm"],[6,"Ankh Drop Earrings","Earrings",2750,"Gold-plated silver, freshwater pearl"],[7,"Sphinx Signet Ring","Rings",2900,"Sterling silver, sizes 5–9"],[8,"Thin Band Trio","Rings",1650,"Gold-plated silver, set of three"],[9,"Heartline Ring","Rings",1950,"Sterling silver, rose quartz"],[10,"Papyrus Cuff","Bracelets",3400,"Gold-plated brass, adjustable"],[11,"Sunline Chain Bracelet","Bracelets",1550,"18k gold-plated silver, 18 cm"],[12,"Eye of Horus Set","Sets",4800,"Necklace and earrings, sterling silver"]];
+const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
+for(const [col,def] of [["image_url","TEXT"],["video_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"],["supplier_name","TEXT NOT NULL DEFAULT ''"],["wholesale_price","INTEGER NOT NULL DEFAULT 0"],["low_stock_threshold","INTEGER NOT NULL DEFAULT 5"],["gallery_json","TEXT NOT NULL DEFAULT '[]'"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
+for(const [col,def] of [["discount","INTEGER NOT NULL DEFAULT 0"],["promo_code","TEXT"]]){try{db.exec("ALTER TABLE orders ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
+if(!count){const insert=db.prepare("INSERT INTO products(id,name,category,price,description) VALUES(?,?,?,?,?)");const tx=db.transaction(rows=>rows.forEach(p=>insert.run(...p)));tx(seed);}
+app.use(helmet({contentSecurityPolicy:false}));
+app.use(express.json({limit:"75mb"}));
+const uploadDir=path.join(root,"uploads");mkdirSync(uploadDir,{recursive:true});
+app.use("/api",rateLimit({windowMs:15*60*1000,limit:120,standardHeaders:"draft-7",legacyHeaders:false}));
+const productList=()=>db.prepare("SELECT id,name,category,price,description,image_url,video_url,compare_price,gallery_json FROM products WHERE active=1 ORDER BY id").all();
+const admin=(req,res,next)=>{if(process.env.NODE_ENV!=="production")return next();const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
+app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
+app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
+app.get("/api/store-content",(_req,res)=>{const rows=db.prepare("SELECT key,value FROM store_content").all();res.json({content:Object.fromEntries(rows)});});
+
+db.prepare("INSERT OR IGNORE INTO categories(name) SELECT DISTINCT category FROM products WHERE trim(category)<>''").run();
+app.get("/api/admin/categories",admin,(_req,res)=>res.json({categories:db.prepare("SELECT c.id,c.name,c.active,COUNT(p.id) product_count FROM categories c LEFT JOIN products p ON p.category=c.name GROUP BY c.id ORDER BY c.name COLLATE NOCASE").all()}));
+app.post("/api/admin/categories",admin,(req,res)=>{const name=typeof req.body?.name==="string"?req.body.name.trim():"";if(!name||name.length>60)return res.status(400).json({error:"Enter a category name (max 60 characters)."});try{const r=db.prepare("INSERT INTO categories(name) VALUES(?)").run(name);res.status(201).json({id:r.lastInsertRowid,name});}catch(e){if(String(e.message).includes("UNIQUE"))return res.status(409).json({error:"This category already exists."});throw e;}});
+app.patch("/api/admin/categories/:id",admin,(req,res)=>{const name=typeof req.body?.name==="string"?req.body.name.trim():"";if(!name||name.length>60)return res.status(400).json({error:"Enter a category name (max 60 characters)."});const current=db.prepare("SELECT name FROM categories WHERE id=?").get(req.params.id);if(!current)return res.status(404).json({error:"Category not found."});try{const tx=db.transaction(()=>{db.prepare("UPDATE categories SET name=? WHERE id=?").run(name,req.params.id);db.prepare("UPDATE products SET category=? WHERE category=?").run(name,current.name);});tx();res.json({ok:true});}catch(e){if(String(e.message).includes("UNIQUE"))return res.status(409).json({error:"This category already exists."});throw e;}});
+app.delete("/api/admin/categories/:id",admin,(req,res)=>{const c=db.prepare("SELECT name FROM categories WHERE id=?").get(req.params.id);if(!c)return res.status(404).json({error:"Category not found."});const n=db.prepare("SELECT COUNT(*) n FROM products WHERE category=?").get(c.name).n;if(n)return res.status(409).json({error:"Move or reassign the products in this category before deleting it."});db.prepare("DELETE FROM categories WHERE id=?").run(req.params.id);res.json({ok:true});});
+app.patch("/api/admin/inventory/:id",admin,(req,res)=>{const stock=Number(req.body?.stock);if(!Number.isSafeInteger(stock)||stock<0)return res.status(400).json({error:"Stock must be a whole number greater than or equal to zero."});const r=db.prepare("UPDATE products SET stock=? WHERE id=?").run(stock,req.params.id);if(!r.changes)return res.status(404).json({error:"Product not found."});res.json({ok:true,stock});});
+
+app.post("/api/promo/validate",(req,res)=>{const code=String(req.body?.code||"").trim().toUpperCase();const c=db.prepare("SELECT * FROM campaigns WHERE code=? AND active=1").get(code);if(!c)return res.status(404).json({error:"Offer code is invalid or inactive."});const now=new Date();if(c.starts_at&&new Date(c.starts_at+"T00:00:00")>now)return res.status(400).json({error:"This offer is not active yet."});if(c.ends_at&&new Date(c.ends_at+"T23:59:59")<now)return res.status(400).json({error:"This offer has expired."});res.json({valid:true,code:c.code,discount_type:c.discount_type,discount_value:c.discount_value,name:c.name});});
+app.post("/api/orders",(req,res)=>{
+ const {customer,items,paymentMethod}=req.body||{};const promoCode=String(req.body?.promoCode||"").trim().toUpperCase();
+ if(!customer||typeof customer.name!=="string"||!customer.name.trim()||!/^01[0-9]{9}$/.test(customer.phone||"")||typeof customer.address!=="string"||!customer.address.trim())return res.status(400).json({error:"Enter your name, valid Egyptian mobile number, and delivery address."});
+ if(!Array.isArray(items)||!items.length||items.length>30||items.some(x=>!Number.isInteger(Number(x.productId))||!Number.isInteger(Number(x.quantity))||Number(x.quantity)<1||Number(x.quantity)>20))return res.status(400).json({error:"Your cart is invalid."});
+ if(!["cod","instapay"].includes(paymentMethod))return res.status(400).json({error:"Payment method is not enabled."});
+ const ids=[...new Set(items.map(x=>Number(x.productId)))], products=db.prepare("SELECT id,name,price FROM products WHERE active=1 AND id IN ("+ids.map(()=>"?").join(",")+")").all(...ids);
+ if(products.length!==ids.length)return res.status(400).json({error:"One or more products are unavailable."});
+ const byId=new Map(products.map(p=>[p.id,p]));const lines=items.map(x=>({p:byId.get(Number(x.productId)),q:Number(x.quantity)}));
+ const subtotal=lines.reduce((s,x)=>s+x.p.price*x.q,0);let discount=0;if(promoCode){const campaign=db.prepare("SELECT * FROM campaigns WHERE code=? AND active=1").get(promoCode);const now=new Date();if(!campaign||(campaign.starts_at&&new Date(campaign.starts_at+"T00:00:00")>now)||(campaign.ends_at&&new Date(campaign.ends_at+"T23:59:59")<now))return res.status(400).json({error:"Offer code is invalid, inactive or expired."});discount=campaign.discount_type==="percent"?Math.round(subtotal*campaign.discount_value/100):Math.min(subtotal,Math.round(campaign.discount_value));}const total=Math.max(0,subtotal-discount);const id="JW-"+crypto.randomBytes(5).toString("hex").toUpperCase();
+ const save=db.transaction(()=>{
+  db.prepare("INSERT INTO orders(id,customer_name,phone,address,payment_method,status,total,created_at,discount,promo_code) VALUES(?,?,?,?,?,?,?,?,?,?)").run(id,customer.name.trim(),customer.phone,customer.address.trim(),paymentMethod,"pending",total,new Date().toISOString(),discount,promoCode||null);
+  const add=db.prepare("INSERT INTO order_items(order_id,product_id,name,unit_price,quantity) VALUES(?,?,?,?,?)");
+  for(const x of lines)add.run(id,x.p.id,x.p.name,x.p.price,x.q);
+ });save();
+ res.status(201).json({orderId:id,status:"pending",total,discount,promoCode:promoCode||null,currency:"EGP",message:"Order received. The store will contact you to confirm it."});
+});
+app.get("/api/admin/products",admin,(_req,res)=>res.json({products:db.prepare("SELECT id,name,category,price,description,active,image_url,video_url,compare_price,stock,supplier_name,wholesale_price,low_stock_threshold,gallery_json FROM products ORDER BY id DESC").all()}));
+const mediaTypes={"image/png":{ext:"png",kind:"image",max:8*1024*1024},"image/jpeg":{ext:"jpg",kind:"image",max:8*1024*1024},"image/webp":{ext:"webp",kind:"image",max:8*1024*1024},"video/mp4":{ext:"mp4",kind:"video",max:50*1024*1024},"video/webm":{ext:"webm",kind:"video",max:50*1024*1024}};
+app.post("/api/admin/upload",admin,(req,res)=>{
+ const {data,mime}=req.body||{},type=mediaTypes[mime];
+ if(typeof data!=="string"||!type||!data.startsWith("data:"+mime+";base64,"))return res.status(400).json({error:"Choose PNG/JPG/WEBP images or MP4/WEBM videos."});
+ const raw=Buffer.from(data.split(",")[1],"base64");if(!raw.length||raw.length>type.max)return res.status(400).json({error:type.kind==="image"?"Image limit is 8 MB.":"Video limit is 50 MB."});
+ const name=crypto.randomBytes(16).toString("hex")+"."+type.ext;writeFileSync(path.join(uploadDir,name),raw);res.status(201).json({url:"/uploads/"+name,type:type.kind,name,size:raw.length});
+});
+app.get("/api/admin/media",admin,(_req,res)=>{
+ const media=readdirSync(uploadDir).filter(n=>/\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(n)).map(name=>{const st=statSync(path.join(uploadDir,name));return {name,url:"/uploads/"+name,type:/\.(mp4|webm)$/i.test(name)?"video":"image",size:st.size,created_at:st.mtime.toISOString()}}).sort((x,y)=>y.created_at.localeCompare(x.created_at));
+ res.json({media});
+});
+const productPayloadValid=b=>typeof b.name==="string"&&!!b.name.trim()&&typeof b.category==="string"&&!!b.category.trim()&&Number.isSafeInteger(Number(b.price))&&Number(b.price)>=0&&typeof (b.description??"")==="string"&&Number.isSafeInteger(Number(b.stock??0))&&Number(b.stock??0)>=0&&Number.isSafeInteger(Number(b.wholesale_price??0))&&Number(b.wholesale_price??0)>=0&&Number.isSafeInteger(Number(b.low_stock_threshold??5))&&Number(b.low_stock_threshold??5)>=0&&(b.supplier_name===undefined||typeof b.supplier_name==="string")&&(b.gallery_json===undefined||Array.isArray(b.gallery_json));
+const safeMediaUrl=v=>v===null||v===""||(typeof v==="string"&&/^\/uploads\/[a-zA-Z0-9._-]+$/.test(v));
+app.post("/api/admin/products",admin,(req,res)=>{
+ const b=req.body||{};
+ if(!productPayloadValid(b)||!safeMediaUrl(b.image_url??null)||!safeMediaUrl(b.video_url??null)||!(b.gallery_json||[]).every(safeMediaUrl))return res.status(400).json({error:"Check product details, prices, stock and uploaded media."});
+ const gallery=JSON.stringify((b.gallery_json||[]).filter(Boolean).slice(0,12));
+ const r=db.prepare("INSERT INTO products(name,category,price,description,active,image_url,video_url,compare_price,stock,supplier_name,wholesale_price,low_stock_threshold,gallery_json) VALUES(?,?,?,?,1,?,?,?,?,?,?,?,?)").run(b.name.trim(),b.category.trim(),Number(b.price),String(b.description||"").trim(),b.image_url||null,b.video_url||null,b.compare_price==null||b.compare_price===""?null:Number(b.compare_price),Number(b.stock||0),String(b.supplier_name||"").trim(),Number(b.wholesale_price||0),Number(b.low_stock_threshold??5),gallery);
+ res.status(201).json({id:r.lastInsertRowid});
+});
+app.patch("/api/admin/products/:id",admin,(req,res)=>{
+ const b=req.body||{};
+ if(!productPayloadValid(b)||![0,1,false,true].includes(b.active)||!safeMediaUrl(b.image_url??null)||!safeMediaUrl(b.video_url??null)||!(b.gallery_json||[]).every(safeMediaUrl))return res.status(400).json({error:"Invalid product data."});
+ const gallery=JSON.stringify((b.gallery_json||[]).filter(Boolean).slice(0,12));
+ const r=db.prepare("UPDATE products SET name=?,category=?,price=?,description=?,active=?,image_url=?,video_url=?,compare_price=?,stock=?,supplier_name=?,wholesale_price=?,low_stock_threshold=?,gallery_json=? WHERE id=?").run(b.name.trim(),b.category.trim(),Number(b.price),String(b.description||"").trim(),b.active?1:0,b.image_url||null,b.video_url||null,b.compare_price==null||b.compare_price===""?null:Number(b.compare_price),Number(b.stock||0),String(b.supplier_name||"").trim(),Number(b.wholesale_price||0),Number(b.low_stock_threshold??5),gallery,req.params.id);
+ if(!r.changes)return res.status(404).json({error:"Product not found."});
+ res.json({ok:true});
+});
+app.get("/api/admin/customers",admin,(_req,res)=>{const customers=db.prepare("SELECT (SELECT o2.customer_name FROM orders o2 WHERE o2.phone=o.phone ORDER BY o2.created_at DESC LIMIT 1) name,phone,(SELECT o2.address FROM orders o2 WHERE o2.phone=o.phone ORDER BY o2.created_at DESC LIMIT 1) address,COUNT(*) orders,COALESCE(SUM(total),0) spent,MAX(created_at) last_order,MIN(created_at) first_order FROM orders o GROUP BY phone ORDER BY last_order DESC").all();const summary={total:customers.length,repeat:customers.filter(c=>c.orders>1).length,revenue:customers.reduce((n,c)=>n+Number(c.spent||0),0),average:customers.length?customers.reduce((n,c)=>n+Number(c.spent||0),0)/customers.length:0};res.json({customers,summary});});
+ app.get("/api/admin/customers/:phone",admin,(req,res)=>{const phone=String(req.params.phone||"");const customer=db.prepare("SELECT (SELECT o2.customer_name FROM orders o2 WHERE o2.phone=o.phone ORDER BY o2.created_at DESC LIMIT 1) name,phone,(SELECT o2.address FROM orders o2 WHERE o2.phone=o.phone ORDER BY o2.created_at DESC LIMIT 1) address,COUNT(*) orders,COALESCE(SUM(total),0) spent,ROUND(AVG(total),2) average_order,MAX(created_at) last_order,MIN(created_at) first_order FROM orders o WHERE phone=? GROUP BY phone").get(phone);if(!customer)return res.status(404).json({error:"Customer not found."});const orders=db.prepare("SELECT o.id,o.created_at,o.payment_method,o.status,o.total,COALESCE((SELECT group_concat(name||' × '||quantity, ', ') FROM order_items i WHERE i.order_id=o.id),'—') items_summary FROM orders o WHERE o.phone=? ORDER BY o.created_at DESC").all(phone);res.json({customer,orders});});
+app.get("/api/admin/content",admin,(_req,res)=>{const rows=db.prepare("SELECT key,value FROM store_content").all();res.json({content:Object.fromEntries(rows)});});
+app.put("/api/admin/content",admin,(req,res)=>{const allowed=["hero_title","hero_subtitle","hero_button","hero_media","featured_title","featured_text","featured_media","summer_title","summer_text","summer_button","summer_media","announcement","footer_tagline","instagram_url","tiktok_url","facebook_url"],mediaKeys=new Set(["hero_media","featured_media","summer_media"]),urlKeys=new Set(["instagram_url","tiktok_url","facebook_url"]),v=req.body?.content;if(!v||typeof v!=="object"||Array.isArray(v))return res.status(400).json({error:"Invalid content payload."});for(const k of allowed){if(v[k]!==undefined&&typeof v[k]!=="string")return res.status(400).json({error:"Invalid value for "+k+"."});if(typeof v[k]==="string"&&v[k].length>500)return res.status(400).json({error:"Content fields must be 500 characters or fewer."});if(mediaKeys.has(k)&&v[k]&&!/^\/uploads\/[a-zA-Z0-9._-]+$/.test(v[k]))return res.status(400).json({error:"Select media from the store media library."});if(urlKeys.has(k)&&v[k]&&!/^https:\/\/(www\.)?(instagram\.com|tiktok\.com|facebook\.com)\//i.test(v[k]))return res.status(400).json({error:"Enter a valid HTTPS social profile URL."});}const save=db.prepare("INSERT INTO store_content(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");const tx=db.transaction(()=>allowed.forEach(k=>{if(typeof v[k]==="string")save.run(k,v[k].trim());}));tx();res.json({ok:true,updated:allowed.filter(k=>typeof v[k]==="string").length});});
+app.get("/api/admin/campaigns",admin,(_req,res)=>res.json({campaigns:db.prepare("SELECT * FROM campaigns ORDER BY created_at DESC,id DESC").all()}));
+app.post("/api/admin/campaigns",admin,(req,res)=>{const b=req.body||{},name=String(b.name||"").trim(),code=String(b.code||"").trim().toUpperCase(),type=b.discount_type,value=Number(b.discount_value);if(!name||name.length>100||!/^[A-Z0-9_-]{3,30}$/.test(code)||!["percent","fixed"].includes(type)||!Number.isFinite(value)||value<=0||(type==="percent"&&value>100))return res.status(400).json({error:"Enter a valid campaign name, code and discount."});try{const r=db.prepare("INSERT INTO campaigns(name,code,discount_type,discount_value,starts_at,ends_at,active) VALUES(?,?,?,?,?,?,?)").run(name,code,type,value,b.starts_at||null,b.ends_at||null,b.active===false?0:1);res.status(201).json({id:r.lastInsertRowid});}catch(e){if(String(e.message).includes("UNIQUE"))return res.status(409).json({error:"That offer code already exists."});throw e;}});
+app.patch("/api/admin/campaigns/:id",admin,(req,res)=>{const r=db.prepare("UPDATE campaigns SET active=? WHERE id=?").run(req.body?.active?1:0,req.params.id);if(!r.changes)return res.status(404).json({error:"Campaign not found."});res.json({ok:true});});
+
+app.get("/api/admin/dashboard",admin,(req,res)=>{
+ const period=String(req.query.period||"all");
+ const filters={today:"date(created_at)=date('now','localtime')",week:"date(created_at)>=date('now','localtime','weekday 1','-7 days') AND date(created_at)<=date('now','localtime')",month:"date(created_at)>=date('now','localtime','start of month') AND date(created_at)<=date('now','localtime')",year:"date(created_at)>=date('now','localtime','start of year') AND date(created_at)<=date('now','localtime')",all:"1=1"};
+ if(!filters[period])return res.status(400).json({error:"Invalid dashboard period."});
+ const where=filters[period];
+ const sales=db.prepare("SELECT COALESCE(SUM(total),0) total,COUNT(*) orders,COALESCE(AVG(total),0) average FROM orders WHERE status='completed' AND "+where).get();
+ const orderCounts=db.prepare("SELECT COUNT(*) total,SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) delivered,SUM(CASE WHEN status IN ('pending','confirmed','processing','shipped') THEN 1 ELSE 0 END) pending,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) cancelled,COALESCE(SUM(CASE WHEN lower(payment_method) LIKE '%cod%' OR lower(payment_method) LIKE '%cash%' THEN CASE WHEN status IN ('pending','confirmed','processing','shipped') THEN total ELSE 0 END ELSE 0 END),0) pending_cod FROM orders WHERE "+where).get();
+ const sold=db.prepare("SELECT COALESCE(SUM(i.quantity),0) units,COALESCE(SUM(i.quantity*i.unit_price),0) revenue,COALESCE(SUM(i.quantity*COALESCE(p.wholesale_price,0)),0) cost FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON p.id=i.product_id WHERE o.status='completed' AND "+where.replaceAll("created_at","o.created_at")).get();
+ const finance=db.prepare("SELECT COALESCE(SUM(CASE WHEN entry_type='expense' THEN amount ELSE 0 END),0) expenses,COALESCE(SUM(CASE WHEN entry_type='capital' THEN amount ELSE 0 END),0) capital FROM finance_entries WHERE "+where).get();
+ const inventory=db.prepare("SELECT COALESCE(SUM(stock*wholesale_price),0) value FROM products WHERE active=1").get();
+ const productSummary=db.prepare("SELECT COUNT(*) active_products,COALESCE(SUM(stock),0) stock_units,COALESCE(SUM(stock*price),0) retail_stock_value,COALESCE(SUM(CASE WHEN stock<=low_stock_threshold THEN 1 ELSE 0 END),0) low_stock_products FROM products WHERE active=1").get();
+ const recent=db.prepare("SELECT id,entry_type,amount,description,created_at FROM finance_entries WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 8").all();
+ res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,products:productSummary,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sold.revenue)-Number(sold.cost),net_profit:Number(sold.revenue)-Number(sold.cost)-Number(finance.expenses),recent});
+});
+app.post("/api/admin/finance",admin,(req,res)=>{
+ const type=req.body?.entry_type,amount=Number(req.body?.amount),description=String(req.body?.description||"").trim();
+ if(!["expense","capital"].includes(type)||!Number.isFinite(amount)||amount<=0||amount>1000000000||!description||description.length>180)return res.status(400).json({error:"Enter a valid type, positive amount and description (max 180 characters)."});
+ const r=db.prepare("INSERT INTO finance_entries(entry_type,amount,description) VALUES(?,?,?)").run(type,amount,description);
+ res.status(201).json({id:r.lastInsertRowid,ok:true});
+});
+async function createDatabaseBackup(){
+ if(dbFile===":memory:")throw new Error("Backups require a file-based database.");
+ const dir=path.join(root,"backups");mkdirSync(dir,{recursive:true});
+ const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+ const target=path.join(dir,"juwairia-"+stamp+".sqlite");
+ await db.backup(target);
+ return {file:path.basename(target)};
+}
+app.post("/api/admin/backup",admin,async(_req,res)=>{
+ try{const backup=await createDatabaseBackup();res.status(201).json({ok:true,...backup});}
+ catch(e){res.status(500).json({error:"Backup failed: "+e.message});}
+});
+app.get("/api/admin/analytics",admin,(_req,res)=>{const summary=db.prepare("SELECT COUNT(*) orders,COALESCE(SUM(total),0) gross,COALESCE(AVG(total),0) average,COUNT(DISTINCT phone) customers FROM orders").get();const statuses=db.prepare("SELECT status,COUNT(*) count,COALESCE(SUM(total),0) value FROM orders GROUP BY status ORDER BY count DESC").all();const daily=db.prepare("SELECT substr(created_at,1,10) day,COUNT(*) orders,SUM(total) revenue FROM orders WHERE created_at>=date('now','-29 days') GROUP BY day ORDER BY day").all();const best=db.prepare("SELECT name,SUM(quantity) units,SUM(quantity*unit_price) revenue FROM order_items GROUP BY product_id,name ORDER BY units DESC LIMIT 10").all();const stock=db.prepare("SELECT COUNT(*) products,COALESCE(SUM(stock),0) units,SUM(CASE WHEN stock<=5 THEN 1 ELSE 0 END) low_stock FROM products WHERE active=1").get();res.json({summary,statuses,daily,best,stock});});
+app.get("/api/admin/orders",admin,(_req,res)=>{
+ const orders=db.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500").all();
+ const items=db.prepare("SELECT * FROM order_items WHERE order_id=?");
+ res.json({orders:orders.map(o=>({...o,items:items.all(o.id)}))});
+});
+app.patch("/api/admin/orders/:id",admin,(req,res)=>{
+ const allowed=["pending","confirmed","processing","shipped","completed","cancelled"];
+ if(!allowed.includes(req.body?.status))return res.status(400).json({error:"Invalid order status."});
+ const r=db.prepare("UPDATE orders SET status=? WHERE id=?").run(req.body.status,req.params.id);
+ if(!r.changes)return res.status(404).json({error:"Order not found."});
+ res.json({ok:true});
+});
+app.use("/backups",(_req,res)=>res.sendStatus(404));
+app.use(express.static(root));
+app.get("*",(_req,res)=>res.sendFile(path.join(root,"index.html")));
+const host=process.env.NODE_ENV==="production"?"0.0.0.0":"127.0.0.1";
+app.listen(port,host,()=>{console.log("JUWAIRIA running at http://localhost:"+port+" ("+(process.env.NODE_ENV==="production"?"production":"local-only admin access")+")");createDatabaseBackup().then(x=>console.log("Automatic database backup saved:",x.file)).catch(e=>console.error("Automatic database backup failed:",e.message));});
