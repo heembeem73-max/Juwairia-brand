@@ -35,6 +35,7 @@ const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
 for(const [col,def] of [["image_url","TEXT"],["video_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"],["supplier_name","TEXT NOT NULL DEFAULT ''"],["wholesale_price","INTEGER NOT NULL DEFAULT 0"],["low_stock_threshold","INTEGER NOT NULL DEFAULT 5"],["gallery_json","TEXT NOT NULL DEFAULT '[]'"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 for(const [col,def] of [["discount","INTEGER NOT NULL DEFAULT 0"],["promo_code","TEXT"]]){try{db.exec("ALTER TABLE orders ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 try{db.exec("ALTER TABLE order_items ADD COLUMN cost_at_sale REAL")}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}
+for(const [col,def] of [["shipping_company","TEXT NOT NULL DEFAULT ''"],["collected_amount","REAL NOT NULL DEFAULT 0"],["settlement_status","TEXT NOT NULL DEFAULT 'pending'"],["settlement_date","TEXT"]]){try{db.exec("ALTER TABLE orders ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 try{db.exec("ALTER TABLE orders ADD COLUMN stock_deducted INTEGER NOT NULL DEFAULT 0")}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}
 if(!count){const insert=db.prepare("INSERT INTO products(id,name,category,price,description) VALUES(?,?,?,?,?)");const tx=db.transaction(rows=>rows.forEach(p=>insert.run(...p)));tx(seed);}
 app.use(helmet({contentSecurityPolicy:false}));
@@ -218,7 +219,11 @@ app.post("/api/admin/purchases",admin,(req,res)=>{
  const id=save();res.status(201).json({id,total,items:lines.length,ok:true});
 });
 app.post("/api/admin/purchases/:id/payment",admin,(req,res)=>{const amount=Number(req.body?.amount),purchase=db.prepare("SELECT total,paid FROM purchases WHERE id=?").get(req.params.id);if(!purchase)return res.status(404).json({error:"Purchase not found."});if(!Number.isFinite(amount)||amount<=0||amount>purchase.total-purchase.paid)return res.status(400).json({error:"Payment must be greater than zero and cannot exceed the outstanding due."});db.prepare("UPDATE purchases SET paid=paid+? WHERE id=?").run(amount,req.params.id);res.json({ok:true});});
-\napp.get("/api/admin/orders",admin,(_req,res)=>{
+\napp.get("/api/admin/cod-tracking",admin,(_req,res)=>{
+ const orders=db.prepare("SELECT id,customer_name,phone,total,created_at,shipping_company,collected_amount,settlement_status,settlement_date FROM orders WHERE lower(payment_method)='cod' ORDER BY created_at DESC LIMIT 1000").all();
+ res.json({orders:orders.map(o=>({...o,order_date:o.created_at?o.created_at.slice(0,10):""}))});
+});
+app.get("/api/admin/orders",admin,(_req,res)=>{
  const orders=db.prepare("SELECT o.*,o.total revenue,COALESCE((SELECT SUM(i.quantity*COALESCE(i.cost_at_sale,p.wholesale_price,0)) FROM order_items i LEFT JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id),0) cost FROM orders o ORDER BY o.created_at DESC LIMIT 500").all();
  const items=db.prepare("SELECT i.*,COALESCE(i.cost_at_sale,p.wholesale_price,0) cost_at_sale FROM order_items i LEFT JOIN products p ON p.id=i.product_id WHERE i.order_id=?");
  res.json({orders:orders.map(o=>({...o,net_profit:Number(o.revenue)-Number(o.cost),items:items.all(o.id)}))});
@@ -240,6 +245,22 @@ app.post("/api/admin/orders",admin,(req,res)=>{
  });save();res.status(201).json({id,total,ok:true});
 });
 app.patch("/api/admin/orders/:id",admin,(req,res)=>{
+ const b=req.body||{};
+ if(Object.prototype.hasOwnProperty.call(b,"settlement_status")||Object.prototype.hasOwnProperty.call(b,"settlement_date")||Object.prototype.hasOwnProperty.call(b,"collected_amount")||Object.prototype.hasOwnProperty.call(b,"shipping_company")){
+  const current=db.prepare("SELECT id,total,payment_method,collected_amount FROM orders WHERE id=?").get(req.params.id);if(!current)return res.status(404).json({error:"Order not found."});
+  if(String(current.payment_method).toLowerCase()!=="cod")return res.status(400).json({error:"Settlement tracking is only available for COD orders."});
+  const collected=Object.prototype.hasOwnProperty.call(b,"collected_amount")?Number(b.collected_amount):Number(current.collected_amount||0);
+  const shipping=Object.prototype.hasOwnProperty.call(b,"shipping_company")?String(b.shipping_company||"").trim():undefined;
+  const date=Object.prototype.hasOwnProperty.call(b,"settlement_date")?String(b.settlement_date||"").trim():undefined;
+  let settlement=Object.prototype.hasOwnProperty.call(b,"settlement_status")?String(b.settlement_status):undefined;
+  if(!Number.isFinite(collected)||collected<0||collected>Number(current.total)||shipping!==undefined&&shipping.length>100||date!==undefined&&date!==""&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||settlement!==undefined&&!["pending","partial","settled"].includes(settlement))return res.status(400).json({error:"Invalid COD collection or settlement details."});
+  if(settlement===undefined)settlement=collected<=0?"pending":collected>=Number(current.total)?"settled":"partial";
+  if(settlement==="settled"&&collected<Number(current.total))return res.status(400).json({error:"A COD order can only be marked settled after its full amount is collected."});
+  if(settlement==="pending"&&collected>0)return res.status(400).json({error:"Use Partial or Settled when any amount has been collected."});
+  const sets=["collected_amount=?","settlement_status=?","settlement_date=?"];const vals=[collected,settlement,date===undefined?(settlement==="settled"?new Date().toISOString().slice(0,10):null):date||null];
+  if(shipping!==undefined){sets.push("shipping_company=?");vals.push(shipping);}
+  vals.push(req.params.id);db.prepare("UPDATE orders SET "+sets.join(",")+" WHERE id=?").run(...vals);return res.json({ok:true});
+ }
  const allowed=["pending","confirmed","processing","shipped","completed","cancelled"];
  if(!allowed.includes(req.body?.status))return res.status(400).json({error:"Invalid order status."});
  const current=db.prepare("SELECT id,status,stock_deducted FROM orders WHERE id=?").get(req.params.id);
