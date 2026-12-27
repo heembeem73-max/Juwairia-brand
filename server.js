@@ -249,7 +249,7 @@ app.get("/api/admin/export/:table.csv",admin,(req,res)=>{
  const lines=[headers.map(csvCell).join(","),...rows.map(row=>headers.map(h=>csvCell(row[h])).join(","))];
  res.setHeader("Content-Type","text/csv; charset=utf-8");
  res.setHeader("Content-Disposition",'attachment; filename="'+item[1]+'.csv"');
- res.send("\\uFEFF"+lines.join("\\r\\n"));
+ res.send("\uFEFF"+lines.join("\r\n"));
 });
 app.get("/api/admin/analytics",admin,(_req,res)=>{const summary=db.prepare("SELECT COUNT(*) orders,COALESCE(SUM(total),0) gross,COALESCE(AVG(total),0) average,COUNT(DISTINCT phone) customers FROM orders").get();const statuses=db.prepare("SELECT status,COUNT(*) count,COALESCE(SUM(total),0) value FROM orders GROUP BY status ORDER BY count DESC").all();const daily=db.prepare("SELECT substr(created_at,1,10) day,COUNT(*) orders,SUM(total) revenue FROM orders WHERE created_at>=date('now','-29 days') GROUP BY day ORDER BY day").all();const best=db.prepare("SELECT name,SUM(quantity) units,SUM(quantity*unit_price) revenue FROM order_items GROUP BY product_id,name ORDER BY units DESC LIMIT 10").all();const stock=db.prepare("SELECT COUNT(*) products,COALESCE(SUM(stock),0) units,SUM(CASE WHEN stock<=5 THEN 1 ELSE 0 END) low_stock FROM products WHERE active=1").get();res.json({summary,statuses,daily,best,stock});});
 
