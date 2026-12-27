@@ -271,6 +271,38 @@ td{color:#263852;font-weight:550}
  #content button,#content .btn{font-size:14px!important}
 }
 
+
+/* Strong visual scale: enlarge the entire workspace consistently */
+@supports (zoom: 1) {
+  #app .main { zoom: 1.16; }
+  #app .side { zoom: 1.08; }
+}
+#app .nav button{font-size:16px!important;padding:15px 13px!important;gap:13px!important}
+#app .nav button .navicon{width:32px;height:32px;flex-basis:32px}
+#app .nav button .navicon svg{width:22px;height:22px}
+#app .navlabel,#app .growth-head{font-size:13px!important}
+#app .main .top h1{font-size:40px!important}
+#app #content{font-size:18px!important}
+#app #content :is(p,label,small,li,.muted,.empty){font-size:17px!important}
+#app #content :is(th){font-size:15px!important}
+#app #content :is(td){font-size:18px!important}
+#app #content :is(button,.btn){font-size:17px!important;padding:15px 19px!important}
+#app #content :is(input,select,textarea){font-size:18px!important;min-height:52px!important;padding:14px 15px!important}
+#app #content :is(h2,.toolbar h2){font-size:30px!important}
+#app #content :is(h3){font-size:24px!important}
+#app #content :is(.stat span,.growth-kpi span){font-size:17px!important}
+#app #content :is(.stat strong,.growth-kpi strong){font-size:40px!important}
+@media(max-width:760px){
+ #app .main{zoom:1.04}
+ #app .side{zoom:1}
+ #app .nav button{font-size:15px!important}
+ #app .main .top h1{font-size:32px!important}
+ #app #content :is(p,label,small,li,.muted,.empty){font-size:16px!important}
+ #app #content :is(td){font-size:16px!important}
+ #app #content :is(button,.btn){font-size:15px!important}
+ #app #content :is(input,select,textarea){font-size:16px!important}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
