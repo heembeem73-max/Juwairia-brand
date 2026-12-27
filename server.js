@@ -96,7 +96,7 @@ app.get("/api/admin/stock-adjustments",admin,(_req,res)=>{
 app.post("/api/admin/stock-adjustments",admin,(req,res)=>{
  const b=req.body||{},productId=Number(b.product_id),quantity=Number(b.quantity),date=String(b.adjustment_date||"").trim(),type=String(b.type||""),notes=String(b.notes||"").trim();
  const types=["Damage","Gift","Adjustment","Gift Return"];
- if(!Number.isSafeInteger(productId)||!Number.isSafeInteger(quantity)||quantity===0||Math.abs(quantity)>100000||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!types.includes(type)||notes.length>240)return res.status(400).json({error:"Enter a valid date, type, product, non-zero whole quantity and notes (max 240 characters)."});
+ if(!Number.isSafeInteger(productId)||!Number.isSafeInteger(quantity)||quantity===0||Math.abs(quantity)>100000||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!types.includes(type)||notes.length>240)return res.status(400).json({error:"Enter a valid date, type, product, non-zero whole quantity and notes (max 240 characters)."});
  if(type!=="Adjustment"&&quantity<0)return res.status(400).json({error:"Enter a positive quantity for Damage, Gift and Gift Return."});
  const product=db.prepare("SELECT id,name,stock FROM products WHERE id=?").get(productId);if(!product)return res.status(404).json({error:"Product not found."});
  const delta=type==="Damage"||type==="Gift"?-quantity:quantity;
