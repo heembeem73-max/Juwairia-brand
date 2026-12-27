@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,customer_name TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY AUTOINCREMENT,order_id TEXT NOT NULL REFERENCES orders(id),product_id INTEGER NOT NULL,name TEXT NOT NULL,unit_price INTEGER NOT NULL,quantity INTEGER NOT NULL);
 `);
 db.exec(`CREATE TABLE IF NOT EXISTS finance_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,entry_type TEXT NOT NULL CHECK(entry_type IN ('expense','capital')),amount REAL NOT NULL CHECK(amount>0),description TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+for(const [col,def] of [["category","TEXT NOT NULL DEFAULT 'Other'"],["payment_method","TEXT NOT NULL DEFAULT 'Other'"],["expense_date","TEXT"]]){try{db.exec("ALTER TABLE finance_entries ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
+db.exec("UPDATE finance_entries SET expense_date=substr(created_at,1,10) WHERE expense_date IS NULL");
+
 
 db.exec(`CREATE TABLE IF NOT EXISTS suppliers(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP); CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY AUTOINCREMENT,supplier_id INTEGER NOT NULL REFERENCES suppliers(id),reference TEXT NOT NULL DEFAULT '',total REAL NOT NULL CHECK(total>0),paid REAL NOT NULL DEFAULT 0 CHECK(paid>=0),purchase_date TEXT NOT NULL DEFAULT CURRENT_DATE,notes TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
 db.exec(`CREATE TABLE IF NOT EXISTS purchase_items(id INTEGER PRIMARY KEY AUTOINCREMENT,purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,product_id INTEGER NOT NULL REFERENCES products(id),product_name TEXT NOT NULL,quantity INTEGER NOT NULL CHECK(quantity>0),unit_cost REAL NOT NULL CHECK(unit_cost>=0),line_total REAL NOT NULL CHECK(line_total>=0));`);
@@ -117,6 +120,17 @@ app.get("/api/admin/dashboard",admin,(req,res)=>{
  const recent=db.prepare("SELECT id,entry_type,amount,description,created_at FROM finance_entries WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 8").all();
  const supplierSummary=db.prepare("SELECT COUNT(DISTINCT s.id) suppliers,COUNT(p.id) purchases,COALESCE(SUM(p.total),0) total_purchases,COALESCE(SUM(p.paid),0) paid,COALESCE(SUM(p.total-p.paid),0) due FROM suppliers s LEFT JOIN purchases p ON p.supplier_id=s.id").get();
  res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,products:productSummary,suppliers:supplierSummary,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sales.total)-Number(sold.cost),net_profit:Number(sales.total)-Number(sold.cost)-Number(finance.expenses),recent});
+});
+app.get("/api/admin/expenses",admin,(_req,res)=>{
+ const expenses=db.prepare("SELECT id,COALESCE(expense_date,substr(created_at,1,10)) date,category,description,amount,payment_method FROM finance_entries WHERE entry_type='expense' ORDER BY COALESCE(expense_date,substr(created_at,1,10)) DESC,id DESC LIMIT 1000").all();
+ res.json({expenses});
+});
+app.post("/api/admin/expenses",admin,(req,res)=>{
+ const b=req.body||{},date=String(b.expense_date||"").trim(),category=String(b.category||"").trim(),description=String(b.description||"").trim(),payment=String(b.payment_method||"").trim(),amount=Number(b.amount);
+ const categories=["Advertising","Salaries","Packaging","Rent","Utilities","Shipping","Software","Other"],payments=["Cash","Bank transfer","InstaPay","Card","Other"];
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!categories.includes(category)||!payments.includes(payment)||!Number.isFinite(amount)||amount<=0||amount>1000000000||!description||description.length>180)return res.status(400).json({error:"Enter a valid date, category, description, amount and payment method."});
+ const r=db.prepare("INSERT INTO finance_entries(entry_type,amount,description,category,payment_method,expense_date) VALUES('expense',?,?,?,?,?)").run(amount,description,category,payment,date);
+ res.status(201).json({id:r.lastInsertRowid,ok:true});
 });
 app.post("/api/admin/finance",admin,(req,res)=>{
  const type=req.body?.entry_type,amount=Number(req.body?.amount),description=String(req.body?.description||"").trim();
