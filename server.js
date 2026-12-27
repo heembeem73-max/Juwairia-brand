@@ -280,7 +280,7 @@ app.post("/api/admin/purchases",admin,(req,res)=>{
  const id=save();res.status(201).json({id,total,items:lines.length,ok:true});
 });
 app.post("/api/admin/purchases/:id/payment",admin,(req,res)=>{const amount=Number(req.body?.amount),purchase=db.prepare("SELECT total,paid FROM purchases WHERE id=?").get(req.params.id);if(!purchase)return res.status(404).json({error:"Purchase not found."});if(!Number.isFinite(amount)||amount<=0||amount>purchase.total-purchase.paid)return res.status(400).json({error:"Payment must be greater than zero and cannot exceed the outstanding due."});db.prepare("UPDATE purchases SET paid=paid+? WHERE id=?").run(amount,req.params.id);res.json({ok:true});});
-\napp.get("/api/admin/cod-tracking",admin,(_req,res)=>{
+app.get("/api/admin/cod-tracking",admin,(_req,res)=>{
  const orders=db.prepare("SELECT id,customer_name,phone,total,created_at,shipping_company,collected_amount,settlement_status,settlement_date FROM orders WHERE lower(payment_method)='cod' ORDER BY created_at DESC LIMIT 1000").all();
  res.json({orders:orders.map(o=>({...o,order_date:o.created_at?o.created_at.slice(0,10):""}))});
 });
