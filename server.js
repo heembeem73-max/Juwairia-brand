@@ -78,7 +78,7 @@ app.get("/api/admin/returns",admin,(_req,res)=>{
 app.post("/api/admin/returns",admin,(req,res)=>{
  const b=req.body||{},productId=Number(b.product_id),quantity=Number(b.quantity),date=String(b.return_date||"").trim(),reason=String(b.reason||"").trim(),refund=Number(b.refund||0),restocked=b.restocked===true||b.restocked===1||b.restocked==="1";
  const reasons=["Defective","Wrong item","Customer changed mind","Damaged","Other"];
- if(!Number.isSafeInteger(productId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!reasons.includes(reason)||!Number.isFinite(refund)||refund<0||refund>1000000000)return res.status(400).json({error:"Enter a valid product, date, quantity, reason and refund amount."});
+ if(!Number.isSafeInteger(productId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!reasons.includes(reason)||!Number.isFinite(refund)||refund<0||refund>1000000000)return res.status(400).json({error:"Enter a valid product, date, quantity, reason and refund amount."});
  const product=db.prepare("SELECT id,name FROM products WHERE id=?").get(productId);if(!product)return res.status(404).json({error:"Product not found."});
  const save=db.transaction(()=>{
   const r=db.prepare("INSERT INTO returns(product_id,product_name,return_date,quantity,reason,refund,restocked) VALUES(?,?,?,?,?,?,?)").run(product.id,product.name,date,quantity,reason,refund,restocked?1:0);
