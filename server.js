@@ -112,7 +112,8 @@ app.get("/api/admin/dashboard",admin,(req,res)=>{
  const inventory=db.prepare("SELECT COALESCE(SUM(stock*wholesale_price),0) value FROM products WHERE active=1").get();
  const productSummary=db.prepare("SELECT COUNT(*) active_products,COALESCE(SUM(stock),0) stock_units,COALESCE(SUM(stock*price),0) retail_stock_value,COALESCE(SUM(CASE WHEN stock<=low_stock_threshold THEN 1 ELSE 0 END),0) low_stock_products FROM products WHERE active=1").get();
  const recent=db.prepare("SELECT id,entry_type,amount,description,created_at FROM finance_entries WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 8").all();
- res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,products:productSummary,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sold.revenue)-Number(sold.cost),net_profit:Number(sold.revenue)-Number(sold.cost)-Number(finance.expenses),recent});
+ const supplierSummary=db.prepare("SELECT COUNT(DISTINCT s.id) suppliers,COUNT(p.id) purchases,COALESCE(SUM(p.total),0) total_purchases,COALESCE(SUM(p.paid),0) paid,COALESCE(SUM(p.total-p.paid),0) due FROM suppliers s LEFT JOIN purchases p ON p.supplier_id=s.id").get();
+ res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,products:productSummary,suppliers:supplierSummary,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sold.revenue)-Number(sold.cost),net_profit:Number(sold.revenue)-Number(sold.cost)-Number(finance.expenses),recent});
 });
 app.post("/api/admin/finance",admin,(req,res)=>{
  const type=req.body?.entry_type,amount=Number(req.body?.amount),description=String(req.body?.description||"").trim();
