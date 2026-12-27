@@ -202,6 +202,55 @@ app.post("/api/admin/backup",admin,async(_req,res)=>{
  try{const backup=await createDatabaseBackup();res.status(201).json({ok:true,...backup});}
  catch(e){res.status(500).json({error:"Backup failed: "+e.message});}
 });
+
+app.get("/api/admin/reports/monthly",admin,(_req,res)=>{
+ const months=db.prepare(`
+  WITH order_months AS (
+   SELECT substr(o.created_at,1,7) month,COUNT(*) orders,COALESCE(SUM(o.total),0) revenue,
+    COALESCE(SUM((SELECT SUM(i.quantity*COALESCE(i.cost_at_sale,p.wholesale_price,0)) FROM order_items i LEFT JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id)),0) cogs
+   FROM orders o WHERE o.status='completed' GROUP BY substr(o.created_at,1,7)
+  ), expense_months AS (
+   SELECT COALESCE(expense_date,substr(created_at,1,10)) date,amount FROM finance_entries WHERE entry_type='expense'
+  ), all_months AS (
+   SELECT month FROM order_months UNION SELECT substr(date,1,7) FROM expense_months
+  )
+  SELECT m.month,COALESCE(o.orders,0) orders,COALESCE(o.revenue,0) revenue,COALESCE(o.cogs,0) cogs,
+   COALESCE(o.revenue,0)-COALESCE(o.cogs,0) gross_profit,
+   COALESCE(o.revenue,0)-COALESCE(o.cogs,0)-COALESCE((SELECT SUM(e.amount) FROM expense_months e WHERE substr(e.date,1,7)=m.month),0) net_profit
+  FROM all_months m LEFT JOIN order_months o ON o.month=m.month ORDER BY m.month DESC
+ `).all();
+ res.json({months});
+});
+const csvCell=value=>{
+ if(value===null||value===undefined)return '""';
+ let v=String(value);
+ if(/^[=+@\\-]/.test(v))v="'"+v;
+ return '"'+v.replace(/"/g,'""')+'"';
+};
+app.get("/api/admin/export/:table.csv",admin,(req,res)=>{
+ const queries={
+  products:["SELECT id,name,category,price,description,active,stock,supplier_name,wholesale_price,low_stock_threshold,image_url,video_url FROM products ORDER BY id","products"],
+  suppliers:["SELECT id,name,phone,notes,created_at FROM suppliers ORDER BY id","suppliers"],
+  purchases:["SELECT p.id,p.purchase_date,p.reference,s.name supplier,pi.product_name,pi.quantity,pi.unit_cost,pi.line_total,p.total,p.paid,p.notes FROM purchases p JOIN suppliers s ON s.id=p.supplier_id LEFT JOIN purchase_items pi ON pi.purchase_id=p.id ORDER BY p.purchase_date,p.id,pi.id","purchases"],
+  orders:["SELECT id,created_at,customer_name,phone,address,payment_method,status,total,shipping_company,collected_amount,settlement_status,settlement_date FROM orders ORDER BY created_at","orders"],
+  order_items:["SELECT i.id,i.order_id,i.product_id,i.name,i.unit_price,i.quantity,COALESCE(i.cost_at_sale,p.wholesale_price,0) cost_at_sale,i.quantity*i.unit_price line_revenue,i.quantity*COALESCE(i.cost_at_sale,p.wholesale_price,0) line_cogs FROM order_items i LEFT JOIN products p ON p.id=i.product_id ORDER BY i.order_id,i.id","order_items"],
+  expenses:["SELECT id,COALESCE(expense_date,substr(created_at,1,10)) date,category,description,amount,payment_method FROM finance_entries WHERE entry_type='expense' ORDER BY date,id","expenses"],
+  returns:["SELECT id,return_date,product_id,product_name,quantity,reason,refund,restocked FROM returns ORDER BY return_date,id","returns"]
+ };
+ const item=queries[req.params.table];if(!item)return res.status(404).json({error:"Unknown export table."});
+ const rows=db.prepare(item[0]).all();
+ const headers=rows.length?Object.keys(rows[0]):({
+  products:["id","name","category","price","description","active","stock","supplier_name","wholesale_price","low_stock_threshold","image_url","video_url"],
+  suppliers:["id","name","phone","notes","created_at"],purchases:["id","purchase_date","reference","supplier","product_name","quantity","unit_cost","line_total","total","paid","notes"],
+  orders:["id","created_at","customer_name","phone","address","payment_method","status","total","shipping_company","collected_amount","settlement_status","settlement_date"],
+  order_items:["id","order_id","product_id","name","unit_price","quantity","cost_at_sale","line_revenue","line_cogs"],
+  expenses:["id","date","category","description","amount","payment_method"],returns:["id","return_date","product_id","product_name","quantity","reason","refund","restocked"]
+ })[item[1]];
+ const lines=[headers.map(csvCell).join(","),...rows.map(row=>headers.map(h=>csvCell(row[h])).join(","))];
+ res.setHeader("Content-Type","text/csv; charset=utf-8");
+ res.setHeader("Content-Disposition",'attachment; filename="'+item[1]+'.csv"');
+ res.send("\\uFEFF"+lines.join("\\r\\n"));
+});
 app.get("/api/admin/analytics",admin,(_req,res)=>{const summary=db.prepare("SELECT COUNT(*) orders,COALESCE(SUM(total),0) gross,COALESCE(AVG(total),0) average,COUNT(DISTINCT phone) customers FROM orders").get();const statuses=db.prepare("SELECT status,COUNT(*) count,COALESCE(SUM(total),0) value FROM orders GROUP BY status ORDER BY count DESC").all();const daily=db.prepare("SELECT substr(created_at,1,10) day,COUNT(*) orders,SUM(total) revenue FROM orders WHERE created_at>=date('now','-29 days') GROUP BY day ORDER BY day").all();const best=db.prepare("SELECT name,SUM(quantity) units,SUM(quantity*unit_price) revenue FROM order_items GROUP BY product_id,name ORDER BY units DESC LIMIT 10").all();const stock=db.prepare("SELECT COUNT(*) products,COALESCE(SUM(stock),0) units,SUM(CASE WHEN stock<=5 THEN 1 ELSE 0 END) low_stock FROM products WHERE active=1").get();res.json({summary,statuses,daily,best,stock});});
 
 // Supplier directory and purchase ledger. Supplier totals are always derived from purchases.
