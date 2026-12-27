@@ -156,7 +156,7 @@ app.post("/api/admin/purchases",admin,(req,res)=>{
   const r=db.prepare("INSERT INTO purchases(supplier_id,reference,total,paid,purchase_date,notes) VALUES(?,?,?,?,?,?)").run(supplierId,reference,total,paid,purchaseDate||new Date().toISOString().slice(0,10),notes);
   const add=db.prepare("INSERT INTO purchase_items(purchase_id,product_id,product_name,quantity,unit_cost,line_total) VALUES(?,?,?,?,?,?)");
   const update=db.prepare("UPDATE products SET stock=stock+?,wholesale_price=CASE WHEN stock+?>0 THEN ROUND(((stock*wholesale_price)+(?*?))/(stock+?),2) ELSE ? END,supplier_name=? WHERE id=?");
-  for(const x of lines){add.run(r.lastInsertRowid,x.p.id,x.p.name,x.quantity,x.unitCost,x.total);update.run(x.quantity,x.quantity,x.p.stock,x.p.wholesale_price,x.quantity,x.unitCost,x.quantity,x.unitCost,supplier.name,x.p.id);}
+  for(const x of lines){add.run(r.lastInsertRowid,x.p.id,x.p.name,x.quantity,x.unitCost,x.total);update.run(x.quantity,x.quantity,x.quantity,x.unitCost,x.quantity,x.unitCost,supplier.name,x.p.id);}
   return r.lastInsertRowid;
  });
  const id=save();res.status(201).json({id,total,items:lines.length,ok:true});
