@@ -26,7 +26,9 @@ db.exec("UPDATE finance_entries SET expense_date=substr(created_at,1,10) WHERE e
 
 
 db.exec(`CREATE TABLE IF NOT EXISTS suppliers(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,phone TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP); CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY AUTOINCREMENT,supplier_id INTEGER NOT NULL REFERENCES suppliers(id),reference TEXT NOT NULL DEFAULT '',total REAL NOT NULL CHECK(total>0),paid REAL NOT NULL DEFAULT 0 CHECK(paid>=0),purchase_date TEXT NOT NULL DEFAULT CURRENT_DATE,notes TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
-db.exec(`CREATE TABLE IF NOT EXISTS purchase_items(id INTEGER PRIMARY KEY AUTOINCREMENT,purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,product_id INTEGER NOT NULL REFERENCES products(id),product_name TEXT NOT NULL,quantity INTEGER NOT NULL CHECK(quantity>0),unit_cost REAL NOT NULL CHECK(unit_cost>=0),line_total REAL NOT NULL CHECK(line_total>=0));`);
+db.exec(`CREATE TABLE IF NOT EXISTS purchase_items(id INTEGER PRIMARY KEY AUTOINCREMENT,purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,product_id INTEGER NOT NULL REFERENCES products(id),product_name TEXT NOT NULL,quantity INTEGER NOT NULL CHECK(quantity>0),unit_cost REAL NOT NULL CHECK(unit_cost>=0),line_total REAL NOT NULL CHECK(line_total>=0));
+db.exec(`CREATE TABLE IF NOT EXISTS returns(id INTEGER PRIMARY KEY AUTOINCREMENT,product_id INTEGER NOT NULL REFERENCES products(id),product_name TEXT NOT NULL,return_date TEXT NOT NULL,quantity INTEGER NOT NULL CHECK(quantity>0),reason TEXT NOT NULL,refund REAL NOT NULL DEFAULT 0 CHECK(refund>=0),restocked INTEGER NOT NULL DEFAULT 0 CHECK(restocked IN (0,1)),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+`);
 db.exec(`CREATE TABLE IF NOT EXISTS store_content(key TEXT PRIMARY KEY,value TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS campaigns(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,code TEXT NOT NULL UNIQUE,discount_type TEXT NOT NULL,discount_value REAL NOT NULL,starts_at TEXT,ends_at TEXT,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
 const seed=[[1,"Nile Drop Necklace","Necklaces",2450,"18k gold-plated sterling silver, 42 cm"],[2,"Cartouche Pendant","Necklaces",3200,"Sterling silver, hand-engraved"],[3,"Lotus Statement Collar","Necklaces",5900,"Gold-plated brass, adjustable"],[4,"Scarab Studs","Earrings",1350,"Sterling silver, 8 mm"],[5,"Hoop Reverie","Earrings",1850,"18k gold-plated silver, 25 mm"],[6,"Ankh Drop Earrings","Earrings",2750,"Gold-plated silver, freshwater pearl"],[7,"Sphinx Signet Ring","Rings",2900,"Sterling silver, sizes 5–9"],[8,"Thin Band Trio","Rings",1650,"Gold-plated silver, set of three"],[9,"Heartline Ring","Rings",1950,"Sterling silver, rose quartz"],[10,"Papyrus Cuff","Bracelets",3400,"Gold-plated brass, adjustable"],[11,"Sunline Chain Bracelet","Bracelets",1550,"18k gold-plated silver, 18 cm"],[12,"Eye of Horus Set","Sets",4800,"Necklace and earrings, sterling silver"]];
 const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
@@ -68,6 +70,22 @@ app.post("/api/orders",(req,res)=>{
   for(const x of lines){add.run(id,x.p.id,x.p.name,x.p.price,x.q,x.p.wholesale_price);const result=deduct.run(x.q,x.p.id,x.q);if(!result.changes)throw new Error("Stock changed while placing the order. Please try again.");}
  });save();
  res.status(201).json({orderId:id,status:"pending",total,discount,promoCode:promoCode||null,currency:"EGP",message:"Order received. The store will contact you to confirm it."});
+});
+app.get("/api/admin/returns",admin,(_req,res)=>{
+ const returns=db.prepare("SELECT id,product_id,product_name,return_date date,quantity,reason,refund,restocked FROM returns ORDER BY return_date DESC,id DESC LIMIT 1000").all();
+ res.json({returns});
+});
+app.post("/api/admin/returns",admin,(req,res)=>{
+ const b=req.body||{},productId=Number(b.product_id),quantity=Number(b.quantity),date=String(b.return_date||"").trim(),reason=String(b.reason||"").trim(),refund=Number(b.refund||0),restocked=b.restocked===true||b.restocked===1||b.restocked==="1";
+ const reasons=["Defective","Wrong item","Customer changed mind","Damaged","Other"];
+ if(!Number.isSafeInteger(productId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!reasons.includes(reason)||!Number.isFinite(refund)||refund<0||refund>1000000000)return res.status(400).json({error:"Enter a valid product, date, quantity, reason and refund amount."});
+ const product=db.prepare("SELECT id,name FROM products WHERE id=?").get(productId);if(!product)return res.status(404).json({error:"Product not found."});
+ const save=db.transaction(()=>{
+  const r=db.prepare("INSERT INTO returns(product_id,product_name,return_date,quantity,reason,refund,restocked) VALUES(?,?,?,?,?,?,?)").run(product.id,product.name,date,quantity,reason,refund,restocked?1:0);
+  if(restocked){const changed=db.prepare("UPDATE products SET stock=stock+? WHERE id=?").run(quantity,product.id);if(!changed.changes)throw new Error("Could not update product inventory.");}
+  return r.lastInsertRowid;
+ });
+ const id=save();res.status(201).json({id,ok:true,restocked});
 });
 app.get("/api/admin/products",admin,(_req,res)=>res.json({products:db.prepare("SELECT id,name,category,price,description,active,image_url,video_url,compare_price,stock,supplier_name,wholesale_price,low_stock_threshold,gallery_json FROM products ORDER BY id DESC").all()}));
 const mediaTypes={"image/png":{ext:"png",kind:"image",max:8*1024*1024},"image/jpeg":{ext:"jpg",kind:"image",max:8*1024*1024},"image/webp":{ext:"webp",kind:"image",max:8*1024*1024},"video/mp4":{ext:"mp4",kind:"video",max:50*1024*1024},"video/webm":{ext:"webm",kind:"video",max:50*1024*1024}};
