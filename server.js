@@ -30,6 +30,7 @@ const count=db.prepare("SELECT COUNT(*) n FROM products").get().n;
 for(const [col,def] of [["image_url","TEXT"],["video_url","TEXT"],["compare_price","INTEGER"],["stock","INTEGER NOT NULL DEFAULT 0"],["supplier_name","TEXT NOT NULL DEFAULT ''"],["wholesale_price","INTEGER NOT NULL DEFAULT 0"],["low_stock_threshold","INTEGER NOT NULL DEFAULT 5"],["gallery_json","TEXT NOT NULL DEFAULT '[]'"]]){try{db.exec("ALTER TABLE products ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 for(const [col,def] of [["discount","INTEGER NOT NULL DEFAULT 0"],["promo_code","TEXT"]]){try{db.exec("ALTER TABLE orders ADD COLUMN "+col+" "+def)}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}}
 try{db.exec("ALTER TABLE order_items ADD COLUMN cost_at_sale REAL")}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}
+try{db.exec("ALTER TABLE orders ADD COLUMN stock_deducted INTEGER NOT NULL DEFAULT 0")}catch(e){if(!String(e.message).includes("duplicate column"))throw e;}
 if(!count){const insert=db.prepare("INSERT INTO products(id,name,category,price,description) VALUES(?,?,?,?,?)");const tx=db.transaction(rows=>rows.forEach(p=>insert.run(...p)));tx(seed);}
 app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"75mb"}));
@@ -180,7 +181,7 @@ app.post("/api/admin/orders",admin,(req,res)=>{
  const total=lines.reduce((n,x)=>n+Number(x.p.price)*x.quantity,0);if(!Number.isFinite(total)||total<=0)return res.status(400).json({error:"Order total must be greater than zero."});
  const id="JW-"+crypto.randomBytes(5).toString("hex").toUpperCase(),createdAt=date?new Date(date+"T12:00:00").toISOString():new Date().toISOString();
  const save=db.transaction(()=>{
-  db.prepare("INSERT INTO orders(id,customer_name,phone,address,payment_method,status,total,created_at) VALUES(?,?,?,?,?,?,?,?)").run(id,name,phone,address,payment,status,total,createdAt);
+  db.prepare("INSERT INTO orders(id,customer_name,phone,address,payment_method,status,total,created_at,stock_deducted) VALUES(?,?,?,?,?,?,?,?,1)").run(id,name,phone,address,payment,status,total,createdAt);
   const add=db.prepare("INSERT INTO order_items(order_id,product_id,name,unit_price,quantity,cost_at_sale) VALUES(?,?,?,?,?,?)"),stock=db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND stock>=?");
   for(const x of lines){add.run(id,x.p.id,x.p.name,x.p.price,x.quantity,x.p.wholesale_price);const changed=stock.run(x.quantity,x.p.id,x.quantity);if(!changed.changes)throw new Error("Stock changed while saving. Refresh and try again.");}
  });save();res.status(201).json({id,total,ok:true});
@@ -188,8 +189,14 @@ app.post("/api/admin/orders",admin,(req,res)=>{
 app.patch("/api/admin/orders/:id",admin,(req,res)=>{
  const allowed=["pending","confirmed","processing","shipped","completed","cancelled"];
  if(!allowed.includes(req.body?.status))return res.status(400).json({error:"Invalid order status."});
- const r=db.prepare("UPDATE orders SET status=? WHERE id=?").run(req.body.status,req.params.id);
- if(!r.changes)return res.status(404).json({error:"Order not found."});
+ const current=db.prepare("SELECT id,status,stock_deducted FROM orders WHERE id=?").get(req.params.id);
+ if(!current)return res.status(404).json({error:"Order not found."});
+ const lines=db.prepare("SELECT product_id,quantity FROM order_items WHERE order_id=?").all(req.params.id);
+ const change=db.transaction(()=>{
+  if(req.body.status==="cancelled"&&current.status!=="cancelled"&&current.stock_deducted){for(const x of lines)db.prepare("UPDATE products SET stock=stock+? WHERE id=?").run(x.quantity,x.product_id);db.prepare("UPDATE orders SET status=?,stock_deducted=0 WHERE id=?").run(req.body.status,req.params.id);}
+  else if(current.status==="cancelled"&&req.body.status!=="cancelled"&&!current.stock_deducted){for(const x of lines){const result=db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND stock>=?").run(x.quantity,x.product_id,x.quantity);if(!result.changes)throw new Error("Not enough stock to reopen this order.");}db.prepare("UPDATE orders SET status=?,stock_deducted=1 WHERE id=?").run(req.body.status,req.params.id);}
+  else db.prepare("UPDATE orders SET status=? WHERE id=?").run(req.body.status,req.params.id);
+ });try{change()}catch(e){return res.status(400).json({error:e.message})}
  res.json({ok:true});
 });
 app.use("/backups",(_req,res)=>res.sendStatus(404));
