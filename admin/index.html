@@ -166,6 +166,49 @@ td{color:#263852;font-weight:550}
   font-size: 18px !important;
 }
 
+
+
+/* Site-wide polish: readable type and tighter use of space */
+:root{font-size:16px}
+.main{padding:28px clamp(22px,2.6vw,42px)}
+.top{margin-bottom:20px;padding-bottom:17px}
+.top h1{font-size:38px;line-height:1.12}
+#content{font-size:16px;line-height:1.55}
+#content>.panel{padding:21px 23px}
+#content .panel{padding:21px 23px}
+#content .toolbar{margin-bottom:13px}
+#content .toolbar h2{font-size:25px}
+#content p{line-height:1.6}
+#content .stats{gap:14px;margin-bottom:16px}
+#content .stat{padding:20px;min-height:112px}
+#content .stat span{font-size:14px}
+#content .stat strong{font-size:33px;margin-top:7px}
+#content .dash-toolbar{margin-bottom:16px}
+#content .dash-grid{gap:13px;margin-bottom:17px}
+#content .dash-card{min-height:132px;padding:19px}
+#content .dash-card span{font-size:15px}
+#content .dash-card strong{font-size:clamp(25px,2vw,33px);margin-top:11px}
+#content .growth-intro{padding:27px;margin-bottom:14px}
+#content .growth-kpis{gap:10px;margin:12px 0}
+#content .growth-kpi{padding:16px}
+#content .growth-grid{gap:13px}
+#content .growth-card{min-height:176px;padding:21px}
+#content .field{margin:12px 0;gap:7px}
+#content table th{font-size:13px;padding:14px 12px}
+#content table td{font-size:15px;padding:15px 12px}
+#content .empty{padding:34px 20px}
+@media(max-width:900px){.main{padding:23px 20px}}
+@media(max-width:760px){
+ .main{padding:18px 13px}
+ .top{margin-bottom:16px;padding-bottom:14px}
+ .top h1{font-size:31px}
+ #content>.panel,#content .panel{padding:17px 15px}
+ #content .dash-grid{gap:10px}
+ #content .dash-card{min-height:116px;padding:16px}
+ #content .growth-intro{padding:21px}
+ #content .growth-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
