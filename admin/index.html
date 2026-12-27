@@ -59,6 +59,30 @@ td{color:#263852;font-weight:550}
 .login h1{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:850;color:#19366f}
 .modalbox{width:min(1080px,96vw);max-height:94vh;padding:32px;border:1px solid #d7e2f4;box-shadow:0 20px 70px #0d1b3b44}.modalbox #productForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px;align-items:start}.modalbox #productForm .field{margin:10px 0 16px}.modalbox #productForm .field label{font-size:13px;font-weight:700;color:#344b70}.modalbox #productForm .field input,.modalbox #productForm .field textarea,.modalbox #productForm .field select{padding:14px 15px;font-size:14px;min-height:48px}.modalbox #productForm .field textarea{min-height:120px}.modalbox #productForm .field:nth-of-type(4),.modalbox #productForm .field:nth-of-type(5),.modalbox #productForm .field:nth-of-type(6),.modalbox #productForm .actions,.modalbox #productForm #profitPreview,.modalbox #productForm #formError{grid-column:1/-1}.modalbox #productForm .actions{margin-top:12px}.modalbox #modalTitle{font-size:30px;margin:8px 0 22px}@media(max-width:700px){.modalbox{width:100%;padding:20px;max-height:96vh}.modalbox #productForm{grid-template-columns:1fr}.modalbox #productForm .field,.modalbox #productForm .actions,.modalbox #productForm #profitPreview,.modalbox #productForm #formError{grid-column:1}.modalbox #productForm .field:nth-of-type(4),.modalbox #productForm .field:nth-of-type(5),.modalbox #productForm .field:nth-of-type(6){grid-column:1}}
 .modalhead h2{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:800;color:#1a315c}
+/* Product editor: improve readability and touch targets throughout the full edit screen */
+.modalbox{font-size:17px!important;padding:34px!important}
+.modalbox #modalTitle{font-size:34px!important;line-height:1.2!important}
+.modalbox #productForm .field{gap:9px!important;margin:13px 0 19px!important}
+.modalbox #productForm .field label{font-size:17px!important;line-height:1.45!important;font-weight:750!important;color:#263e63!important}
+.modalbox #productForm .field input,
+.modalbox #productForm .field textarea,
+.modalbox #productForm .field select{font-size:17px!important;line-height:1.45!important;min-height:58px!important;padding:16px 17px!important}
+.modalbox #productForm .field textarea{min-height:145px!important}
+.modalbox #productForm .field input::placeholder,
+.modalbox #productForm .field textarea::placeholder{font-size:16px!important}
+.modalbox #productForm .actions button,
+.modalbox #productForm .actions .btn{font-size:17px!important;min-height:52px!important;padding:14px 22px!important;font-weight:750!important}
+.modalbox #productForm small,
+.modalbox #productForm .muted{font-size:15px!important;line-height:1.5!important}
+.modalbox #productForm #profitPreview{font-size:16px!important;line-height:1.6!important;padding:16px!important}
+.modalbox .close{font-size:20px!important;min-width:44px;min-height:44px}
+@media(max-width:700px){
+ .modalbox{padding:20px!important}
+ .modalbox #modalTitle{font-size:29px!important}
+ .modalbox #productForm .field label{font-size:16px!important}
+ .modalbox #productForm .field input,.modalbox #productForm .field textarea,.modalbox #productForm .field select{font-size:16px!important;min-height:54px!important}
+ .modalbox #productForm .actions button,.modalbox #productForm .actions .btn{font-size:16px!important}
+}
 .error{color:#c62843;font-weight:700}
 @media(max-width:760px){.top h1{font-size:27px}.nav button{font-size:13px}.field label{font-size:13px}}
 
