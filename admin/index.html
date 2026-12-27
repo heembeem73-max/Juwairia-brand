@@ -303,6 +303,25 @@ td{color:#263852;font-weight:550}
  #app #content :is(input,select,textarea){font-size:16px!important}
 }
 
+
+/* Make KPI figures genuinely prominent across every admin page */
+#app #content .dash-card{padding:26px 24px!important;min-height:155px!important}
+#app #content .dash-card strong{display:block!important;font-size:clamp(42px,3.2vw,54px)!important;font-weight:900!important;line-height:1.12!important;letter-spacing:-1.2px!important;margin:16px 0 10px!important;color:#173d86!important;overflow-wrap:anywhere}
+#app #content .dash-card span{font-size:17px!important;font-weight:850!important;line-height:1.4!important}
+#app #content .dash-card small{font-size:14px!important;line-height:1.5!important}
+#app #content .stats .stat{min-height:145px!important;padding:24px!important}
+#app #content .stats .stat strong{font-size:clamp(42px,3vw,52px)!important;font-weight:900!important;line-height:1.12!important;letter-spacing:-1px!important;margin-top:14px!important;color:#173d86!important;overflow-wrap:anywhere}
+#app #content .stats .stat span{font-size:17px!important;font-weight:850!important}
+#app #content .growth-kpi strong{font-size:46px!important;font-weight:900!important;line-height:1.1!important}
+#app #content table td b{font-size:18px!important;font-weight:850!important}
+@media(max-width:760px){
+ #app #content .dash-card{min-height:130px!important;padding:21px!important}
+ #app #content .dash-card strong{font-size:40px!important}
+ #app #content .stats .stat{min-height:125px!important}
+ #app #content .stats .stat strong{font-size:40px!important}
+ #app #content .growth-kpi strong{font-size:38px!important}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
