@@ -180,7 +180,7 @@ app.get("/api/admin/capital",admin,(_req,res)=>{
 app.post("/api/admin/capital",admin,(req,res)=>{
  const b=req.body||{},date=String(b.capital_date||"").trim(),type=String(b.type||"").trim(),notes=String(b.notes||"").trim(),amount=Number(b.amount);
  const types=["Initial Capital","Additional Capital","Owner Withdrawal"];
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!types.includes(type)||!Number.isFinite(amount)||amount<=0||amount>1000000000||notes.length>180)return res.status(400).json({error:"Enter a valid date, type, positive amount and notes (max 180 characters)."});
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!types.includes(type)||!Number.isFinite(amount)||amount<=0||amount>1000000000||notes.length>180)return res.status(400).json({error:"Enter a valid date, type, positive amount and notes (max 180 characters)."});
  const r=db.prepare("INSERT INTO finance_entries(entry_type,amount,description,category,expense_date) VALUES('capital',?,?,?,?)").run(amount,notes||type,type,date);
  res.status(201).json({id:r.lastInsertRowid,ok:true});
 });
