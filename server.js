@@ -154,7 +154,7 @@ app.get("/api/admin/dashboard",admin,(req,res)=>{
  const sales=db.prepare("SELECT COALESCE(SUM(total),0) total,COUNT(*) orders,COALESCE(AVG(total),0) average FROM orders WHERE status='completed' AND "+where).get();
  const orderCounts=db.prepare("SELECT COUNT(*) total,SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) delivered,SUM(CASE WHEN status IN ('pending','confirmed','processing','shipped') THEN 1 ELSE 0 END) pending,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) cancelled,COALESCE(SUM(CASE WHEN lower(payment_method) LIKE '%cod%' OR lower(payment_method) LIKE '%cash%' THEN CASE WHEN status IN ('pending','confirmed','processing','shipped') THEN total ELSE 0 END ELSE 0 END),0) pending_cod FROM orders WHERE "+where).get();
  const sold=db.prepare("SELECT COALESCE(SUM(i.quantity),0) units,COALESCE(SUM(i.quantity*i.unit_price),0) revenue,COALESCE(SUM(i.quantity*COALESCE(i.cost_at_sale,p.wholesale_price,0)),0) cost FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN products p ON p.id=i.product_id WHERE o.status='completed' AND "+where.replaceAll("created_at","o.created_at")).get();
- const finance=db.prepare("SELECT COALESCE(SUM(CASE WHEN entry_type='expense' THEN amount ELSE 0 END),0) expenses,COALESCE(SUM(CASE WHEN entry_type='capital' THEN amount ELSE 0 END),0) capital FROM finance_entries WHERE (entry_type='expense' AND "+where.replaceAll("created_at","COALESCE(expense_date,substr(created_at,1,10))")+") OR (entry_type='capital' AND "+where+")").get();
+ const finance=db.prepare("SELECT COALESCE(SUM(CASE WHEN entry_type='expense' THEN amount ELSE 0 END),0) expenses,COALESCE(SUM(CASE WHEN entry_type='capital' AND category='Owner Withdrawal' THEN -amount WHEN entry_type='capital' THEN amount ELSE 0 END),0) capital FROM finance_entries WHERE (entry_type='expense' AND "+where.replaceAll("created_at","COALESCE(expense_date,substr(created_at,1,10))")+") OR (entry_type='capital' AND "+where+")").get();
  const inventory=db.prepare("SELECT COALESCE(SUM(stock*wholesale_price),0) value FROM products WHERE active=1").get();
  const productSummary=db.prepare("SELECT COUNT(*) active_products,COALESCE(SUM(stock),0) stock_units,COALESCE(SUM(stock*price),0) retail_stock_value,COALESCE(SUM(CASE WHEN stock<=low_stock_threshold THEN 1 ELSE 0 END),0) low_stock_products FROM products WHERE active=1").get();
  const recent=db.prepare("SELECT id,entry_type,amount,description,created_at,COALESCE(expense_date,substr(created_at,1,10)) expense_date FROM finance_entries WHERE (entry_type='expense' AND "+where.replaceAll("created_at","COALESCE(expense_date,substr(created_at,1,10))")+") OR (entry_type='capital' AND "+where+") ORDER BY COALESCE(expense_date,substr(created_at,1,10)) DESC,id DESC LIMIT 8").all();
@@ -170,6 +170,18 @@ app.post("/api/admin/expenses",admin,(req,res)=>{
  const categories=["Advertising","Salaries","Packaging","Rent","Utilities","Shipping","Software","Other"],payments=["Cash","Bank transfer","InstaPay","Card","Other"];
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!categories.includes(category)||!payments.includes(payment)||!Number.isFinite(amount)||amount<=0||amount>1000000000||!description||description.length>180)return res.status(400).json({error:"Enter a valid date, category, description, amount and payment method."});
  const r=db.prepare("INSERT INTO finance_entries(entry_type,amount,description,category,payment_method,expense_date) VALUES('expense',?,?,?,?,?)").run(amount,description,category,payment,date);
+ res.status(201).json({id:r.lastInsertRowid,ok:true});
+});
+
+app.get("/api/admin/capital",admin,(_req,res)=>{
+ const entries=db.prepare("SELECT id,COALESCE(expense_date,substr(created_at,1,10)) date,CASE WHEN category IN ('Initial Capital','Additional Capital','Owner Withdrawal') THEN category ELSE 'Additional Capital' END type,amount,description notes FROM finance_entries WHERE entry_type='capital' ORDER BY COALESCE(expense_date,substr(created_at,1,10)) DESC,id DESC LIMIT 1000").all();
+ res.json({entries});
+});
+app.post("/api/admin/capital",admin,(req,res)=>{
+ const b=req.body||{},date=String(b.capital_date||"").trim(),type=String(b.type||"").trim(),notes=String(b.notes||"").trim(),amount=Number(b.amount);
+ const types=["Initial Capital","Additional Capital","Owner Withdrawal"];
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!types.includes(type)||!Number.isFinite(amount)||amount<=0||amount>1000000000||notes.length>180)return res.status(400).json({error:"Enter a valid date, type, positive amount and notes (max 180 characters)."});
+ const r=db.prepare("INSERT INTO finance_entries(entry_type,amount,description,category,expense_date) VALUES('capital',?,?,?,?)").run(amount,notes||type,type,date);
  res.status(201).json({id:r.lastInsertRowid,ok:true});
 });
 app.post("/api/admin/finance",admin,(req,res)=>{
