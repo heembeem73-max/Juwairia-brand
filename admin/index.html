@@ -94,6 +94,57 @@ td{color:#263852;font-weight:550}
 @media(max-width:900px){.shell{grid-template-columns:210px minmax(0,1fr)}.main{padding:26px 22px}.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.shell{grid-template-columns:1fr}.main{padding:20px 14px}.top h1{font-size:32px}.dash-grid{grid-template-columns:1fr}.dash-card{min-height:125px}}
 
+
+/* Global admin typography pass — all sections, not dashboard only */
+:root{font-size:16px}
+.main{padding:34px clamp(24px,3vw,52px)}
+.top h1{font-size:40px}
+#content{font-size:16px}
+#content .panel{padding:26px 28px}
+#content .toolbar h2{font-size:26px}
+#content .muted{font-size:15px;line-height:1.6}
+#content .eyebrow{font-size:12px}
+#content .stats{gap:18px;margin-bottom:22px}
+#content .stat{padding:25px;min-height:128px}
+#content .stat span{font-size:15px;line-height:1.45}
+#content .stat strong{font-size:36px;line-height:1.2}
+#content .stat small{font-size:14px}
+#content table{min-width:760px}
+#content th{font-size:13px;padding:16px 13px;letter-spacing:.8px}
+#content td{font-size:15px;padding:17px 13px;line-height:1.5}
+#content td b{font-size:16px}
+#content td .muted{font-size:14px;line-height:1.5}
+#content .pill{font-size:13px;padding:6px 11px}
+#content button,#content .btn{font-size:15px;padding:13px 18px}
+#content input,#content select,#content textarea{font-size:16px;min-height:46px}
+#content .field{gap:8px;margin:16px 0}
+#content .field label{font-size:15px;font-weight:750}
+#content .field textarea{min-height:110px}
+#content .empty{font-size:16px;padding:48px 24px}
+#content .growth-card{padding:26px;min-height:205px}
+#content .growth-card h3{font-size:25px}
+#content .growth-card p{font-size:15px;line-height:1.7}
+#content .growth-card .status{font-size:12px}
+#content .growth-intro{padding:34px}
+#content .growth-intro h2{font-size:34px}
+#content .growth-intro p{font-size:15px;line-height:1.8}
+#content .growth-kpi{padding:20px}
+#content .growth-kpi span{font-size:14px}
+#content .growth-kpi strong{font-size:30px}
+#productRows td:first-child{min-width:270px}
+#productRows td:first-child .muted{max-width:340px}
+.modalbox #productForm .field label{font-size:15px}
+.modalbox #productForm .field input,.modalbox #productForm .field textarea,.modalbox #productForm .field select{font-size:16px;min-height:52px}
+@media(max-width:760px){
+ .main{padding:20px 14px}
+ .top h1{font-size:32px}
+ #content .panel{padding:19px 16px}
+ #content .toolbar h2{font-size:22px}
+ #content .stat strong{font-size:30px}
+ #content td{font-size:14px}
+ #content .growth-card h3{font-size:22px}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
