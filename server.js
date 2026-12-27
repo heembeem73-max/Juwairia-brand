@@ -116,7 +116,7 @@ app.get("/api/admin/dashboard",admin,(req,res)=>{
  const productSummary=db.prepare("SELECT COUNT(*) active_products,COALESCE(SUM(stock),0) stock_units,COALESCE(SUM(stock*price),0) retail_stock_value,COALESCE(SUM(CASE WHEN stock<=low_stock_threshold THEN 1 ELSE 0 END),0) low_stock_products FROM products WHERE active=1").get();
  const recent=db.prepare("SELECT id,entry_type,amount,description,created_at FROM finance_entries WHERE "+where+" ORDER BY created_at DESC,id DESC LIMIT 8").all();
  const supplierSummary=db.prepare("SELECT COUNT(DISTINCT s.id) suppliers,COUNT(p.id) purchases,COALESCE(SUM(p.total),0) total_purchases,COALESCE(SUM(p.paid),0) paid,COALESCE(SUM(p.total-p.paid),0) due FROM suppliers s LEFT JOIN purchases p ON p.supplier_id=s.id").get();
- res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,products:productSummary,suppliers:supplierSummary,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sold.revenue)-Number(sold.cost),net_profit:Number(sold.revenue)-Number(sold.cost)-Number(finance.expenses),recent});
+ res.json({period,sales,orders:orderCounts,sold,finance,inventory_value:inventory.value,products:productSummary,suppliers:supplierSummary,available_cash:Number(sales.total)-Number(finance.expenses)+Number(finance.capital),gross_profit:Number(sales.total)-Number(sold.cost),net_profit:Number(sales.total)-Number(sold.cost)-Number(finance.expenses),recent});
 });
 app.post("/api/admin/finance",admin,(req,res)=>{
  const type=req.body?.entry_type,amount=Number(req.body?.amount),description=String(req.body?.description||"").trim();
@@ -166,7 +166,7 @@ app.post("/api/admin/purchases",admin,(req,res)=>{
 });
 app.post("/api/admin/purchases/:id/payment",admin,(req,res)=>{const amount=Number(req.body?.amount),purchase=db.prepare("SELECT total,paid FROM purchases WHERE id=?").get(req.params.id);if(!purchase)return res.status(404).json({error:"Purchase not found."});if(!Number.isFinite(amount)||amount<=0||amount>purchase.total-purchase.paid)return res.status(400).json({error:"Payment must be greater than zero and cannot exceed the outstanding due."});db.prepare("UPDATE purchases SET paid=paid+? WHERE id=?").run(amount,req.params.id);res.json({ok:true});});
 \napp.get("/api/admin/orders",admin,(_req,res)=>{
- const orders=db.prepare("SELECT o.*,COALESCE((SELECT SUM(i.quantity*i.unit_price) FROM order_items i WHERE i.order_id=o.id),o.total) revenue,COALESCE((SELECT SUM(i.quantity*COALESCE(i.cost_at_sale,p.wholesale_price,0)) FROM order_items i LEFT JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id),0) cost FROM orders o ORDER BY o.created_at DESC LIMIT 500").all();
+ const orders=db.prepare("SELECT o.*,o.total revenue,COALESCE((SELECT SUM(i.quantity*COALESCE(i.cost_at_sale,p.wholesale_price,0)) FROM order_items i LEFT JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id),0) cost FROM orders o ORDER BY o.created_at DESC LIMIT 500").all();
  const items=db.prepare("SELECT i.*,COALESCE(i.cost_at_sale,p.wholesale_price,0) cost_at_sale FROM order_items i LEFT JOIN products p ON p.id=i.product_id WHERE i.order_id=?");
  res.json({orders:orders.map(o=>({...o,net_profit:Number(o.revenue)-Number(o.cost),items:items.all(o.id)}))});
 });
