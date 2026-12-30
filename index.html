@@ -188,9 +188,6 @@ footer b[data-ar]:after{content:attr(data-ar);display:block;margin-top:8px;font:
 .drawer.o{animation:unroll .75s var(--ease) both}.modal.o .mb{animation:unroll .6s var(--ease) both}
 @keyframes unroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
 .drawer:before{content:"";position:absolute;left:0;top:0;bottom:0;width:12px;background:linear-gradient(90deg,rgba(0,0,0,.14),rgba(255,255,255,0));pointer-events:none}
-#obe{position:fixed;right:14px;top:50%;transform:translateY(-50%);width:12px;height:150px;z-index:40;pointer-events:none;mix-blend-mode:difference;background:rgba(255,255,255,.3);clip-path:polygon(50% 0,100% 10%,86% 100%,14% 100%)}
-#obe i{position:absolute;left:0;right:0;bottom:0;height:100%;background:#fff;transform-origin:bottom;transform:scaleY(var(--p,0))}
-@media(max-width:1000px){#obe{display:none}}
 /* category + product pages */
 .card .im,.card h3{cursor:pointer}
 .view{max-width:1400px;margin:auto;padding:8px clamp(18px,4vw,56px) 110px}
@@ -382,7 +379,7 @@ footer.ft{padding-top:60px;padding-bottom:62px}
 <div class="modal" id="qv"><div class="mb" id="qb"></div></div>
 <div class="chat"><button class="launch" id="cl">Ask JUWAIRIA</button></div>
 <div class="cp" id="cp"><div class="ch"><span>Ask JUWAIRIA <small class="arn">اسألي جويرية</small></span><button id="cx" aria-label="Close">×</button></div><div class="msgs" id="ms"></div><div class="sug" id="sg"></div><form class="cf" id="cf"><input id="ci" placeholder="اسأليني أي حاجة…" aria-label="Message"><button class="btn dk" style="padding:0 20px">Send</button></form></div>
-<div class="modal" id="sm"><div class="mb" style="grid-template-columns:1fr;max-width:460px;text-align:center"><button class="x" id="smx" aria-label="Close">×</button><div id="smb"></div><div id="sst" style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="chip on" data-st="midnight">Midnight</button><button class="chip" data-st="ivory">Ivory</button><button class="chip" data-st="cocoa">Cocoa</button></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px"><button class="btn dk" id="smd">Download</button><button class="btn" id="smh">Share</button></div><p style="font-size:12px;color:var(--g);margin:12px 0 0">1080 × 1920, made for Instagram Stories.</p></div></div><div class="toast" id="ts"></div><div id="obe" aria-hidden="true"><i></i></div><div id="gate" aria-hidden="true"><i></i><i></i></div>
+<div class="modal" id="sm"><div class="mb" style="grid-template-columns:1fr;max-width:460px;text-align:center"><button class="x" id="smx" aria-label="Close">×</button><div id="smb"></div><div id="sst" style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="chip on" data-st="midnight">Midnight</button><button class="chip" data-st="ivory">Ivory</button><button class="chip" data-st="cocoa">Cocoa</button></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px"><button class="btn dk" id="smd">Download</button><button class="btn" id="smh">Share</button></div><p style="font-size:12px;color:var(--g);margin:12px 0 0">1080 × 1920, made for Instagram Stories.</p></div></div><div class="toast" id="ts"></div><div id="gate" aria-hidden="true"><i></i><i></i></div>
 <script>
 const P=[
 {id:1,n:"Nile Drop Necklace",c:"Necklaces",p:2450,m:"18k gold-plated sterling silver, 42 cm",t:"M",s:1,b:1},
@@ -584,7 +581,7 @@ const TAR={"Shop by category":"تسوّقي حسب الفئة","New arrivals":"�
 $$("h2").forEach(h=>{const a=TAR[h.textContent.trim()];if(a)h.dataset.ar=a});
 const NAR={"Shop":"تسوّقي","Collections":"المجموعات","New Arrivals":"وصل حديثاً","Summer":"صيف","Our Story":"حكايتنا"},FAR={"Customer care":"خدمة العملاء","Legal":"السياسات","Follow":"تابعينا"};
 $$(".links a").forEach(a=>{const v=NAR[a.textContent.trim()];if(v)a.dataset.ar=v});$$("footer b").forEach(b=>{const v=FAR[b.textContent.trim()];if(v)b.dataset.ar=v});
-addEventListener("scroll",()=>{const m=document.documentElement.scrollHeight-innerHeight;document.documentElement.style.setProperty("--p",m>0?scrollY/m:0)},{passive:true});
+
 
 let cf={s:"",pr:""},cc="";
 const PR={"":[0,1e9],a:[0,2000],b:[2000,3500],c:[3500,1e9]};
