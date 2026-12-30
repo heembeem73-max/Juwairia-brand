@@ -566,13 +566,21 @@ setTimeout(()=>{cancelAnimationFrame(raf);cv.style.transition="opacity .6s";cv.s
 $("#pwr").onclick=()=>{const b=$("#pwr");b.classList.add("p");setTimeout(()=>b.classList.remove("p"),140);click();$("#k1").style.transform="rotate(35deg)";
 if(!tvOn){tvOn=true;tvPlay()}else{tvOn=false;cancelAnimationFrame(raf);tvv.pause();$("#scr").classList.remove("on");$("#tvb").classList.remove("pw");cv.style.display="none"}};
 $("#rep").onclick=()=>{tvv.currentTime=0;tvPlay()};tvv.dataset.src="";tvv.onended=()=>{$("#rep").style.visibility="visible"};
-/* concierge: set window.JUWAIRIA_AI_ENDPOINT to YOUR server route that calls the AI provider; never put keys here */
-const ms=$("#ms");const say=(t,u,ps)=>{const d=document.createElement("div");d.className="m"+(u?" u":"");d.textContent=t;(ps||[]).forEach(p=>{const a=document.createElement("div");a.className="mp";a.style.cursor="pointer";a.innerHTML=`<div class="ph"><span></span></div><div>${p.n}<br>${fmt(p.p)}<br><button data-qv="${p.id}" style="text-decoration:underline">View product</button> · <button data-add="${p.id}" style="text-decoration:underline">Add to bag</button></div>`;d.appendChild(a)});ms.appendChild(d);ms.scrollTop=1e9};
+/* Ask JUWAIRIA — secure server-side AI concierge */
+const ms=$("#ms");
+const say=(t,u,ps)=>{const d=document.createElement("div");d.className="m"+(u?" u":"");d.textContent=t;(ps||[]).forEach(p=>{const a=document.createElement("div");a.className="mp";a.style.cursor="pointer";a.innerHTML=`<div class="ph"><span>${p.n}</span></div><div>${p.n}<br>${fmt(p.p)}<br><button data-qv="${p.id}" style="text-decoration:underline">View product</button> · <button data-add="${p.id}" style="text-decoration:underline">Add to bag</button></div>`;d.appendChild(a)});ms.appendChild(d);ms.scrollTop=1e9;return d};
 const hist=[];
-async function ask(t){say(t,1);hist.push({role:"user",content:t});const ep=window.JUWAIRIA_AI_ENDPOINT;
-if(ep){try{const r=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:hist,catalog:P.map(({id,n,c,p,m})=>({id,n,c,p,m}))})});const j=await r.json();say(j.reply,0,(j.productIds||[]).map(byId).filter(Boolean));hist.push({role:"assistant",content:j.reply});return}catch(e){}}
-const w=t.toLowerCase().split(/\s+/).filter(x=>x.length>2);const hit=P.filter(p=>w.some(x=>(p.n+p.c+p.m).toLowerCase().includes(x))).slice(0,3);
-say("The live JUWAIRIA concierge isn’t connected yet. Here’s what I can find in the catalog for now.",0,hit.length?hit:P.filter(p=>p.b).slice(0,3))}
+async function ask(t){
+  say(t,1);hist.push({role:"user",content:t});const pending=say("جويرية بتفكر في أفضل اختيار ليكي…",0);
+  try{
+    const r=await fetch("/api/ask-juwairia",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:hist})});
+    const j=await r.json().catch(()=>({}));
+    pending.remove();
+    if(!r.ok)throw new Error(j.error||"Please try again in a moment.");
+    const reply=String(j.reply||"");say(reply,0,(j.productIds||[]).map(byId).filter(Boolean));hist.push({role:"assistant",content:reply});
+    if(hist.length>20)hist.splice(0,hist.length-20);
+  }catch(e){pending.remove();say(e.message||"مش قادرة أوصل دلوقتي، جربي تاني بعد لحظة.",0)}
+}
 ["I need something for every day","Gift for my sister","Pairs with Scarab Studs"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>ask(s);$("#sg").appendChild(b)});
 $("#cl").onclick=()=>{$("#cp").classList.add("o");$("#cl").style.display="none";if(!ms.children.length)say("أهلاً بيكي. أنا جويرية. قوليلي بتدوري على إيه، وأنا أختارلك.")};
 $("#cx").onclick=()=>{$("#cp").classList.remove("o");$("#cl").style.display=""};
