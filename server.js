@@ -47,6 +47,49 @@ const productList=()=>db.prepare("SELECT p.id,p.name,p.category,p.price,p.descri
 const admin=(req,res,next)=>{if(process.env.NODE_ENV!=="production")return next();const token=process.env.ADMIN_TOKEN, supplied=Buffer.from(req.get("authorization")||""), expected=Buffer.from("Bearer "+(token||""));if(!token||supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected))return res.status(401).json({error:"Unauthorized"});next();};
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"JUWAIRIA Store API"}));
 app.get("/api/products",(_req,res)=>res.json({products:productList(),currency:"EGP"}));
+
+const askLimiter=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:"draft-7",legacyHeaders:false});
+app.post("/api/ask-juwairia",askLimiter,async(req,res)=>{
+  const apiKey=process.env.OPENAI_API_KEY;
+  if(!apiKey)return res.status(503).json({error:"Ask JUWAIRIA is being prepared. Please try again soon."});
+  const messages=Array.isArray(req.body?.messages)?req.body.messages.slice(-12):[];
+  const clean=messages.map(m=>({role:m?.role==="assistant"?"assistant":"user",content:String(m?.content||"").trim().slice(0,1200)})).filter(m=>m.content);
+  if(!clean.length||clean[clean.length-1].role!=="user")return res.status(400).json({error:"Please send a message."});
+  const catalog=db.prepare("SELECT id,name,name_ar,category,price,description,material,availability,related_products_json FROM products WHERE active=1 ORDER BY id").all();
+  const instructions=[
+    "You are Ask JUWAIRIA, the warm, polished online jewellery concierge for JUWAIRIA, an Egyptian jewellery brand.",
+    "Help shoppers discover products, compare pieces, choose gifts, understand materials, styling and care.",
+    "Reply in the language used by the shopper. If they write Egyptian Arabic, reply naturally in friendly Egyptian Arabic; otherwise use clear English.",
+    "Be concise, thoughtful, elegant and never pushy. Ask one short clarifying question when needed.",
+    "Use ONLY the supplied live catalogue for product names, IDs, prices, materials, availability and descriptions. Never invent products, discounts, stock status, delivery promises, policies or specifications. If something is not in the catalogue, say you don't have confirmed information.",
+    "Recommend only products from the catalogue. Include product IDs in productIds only when you genuinely mention or recommend those exact catalogue items. Never invent an ID.",
+    "Return ONLY a valid JSON object with exactly two keys: reply (string) and productIds (array of integer IDs). No markdown fences."
+  ].join("\n");
+  const input=[{role:"user",content:"LIVE JUWAIRIA PRODUCT CATALOGUE (authoritative data):\n"+JSON.stringify(catalog)},...clean];
+  try{
+    const upstream=await fetch("https://api.openai.com/v1/responses",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
+      signal:AbortSignal.timeout(25000),
+      body:JSON.stringify({model:process.env.OPENAI_MODEL||"gpt-6-luna",instructions,input,text:{format:{type:"json_object"}},max_output_tokens:550})
+    });
+    const data=await upstream.json().catch(()=>({}));
+    if(!upstream.ok){
+      console.error("Ask JUWAIRIA provider error:",upstream.status,data?.error?.message||"Request failed");
+      return res.status(502).json({error:"I couldn't connect just now. Please try again in a moment."});
+    }
+    const output=(data.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==="output_text").map(x=>x.text).join("\n");
+    let answer;try{answer=JSON.parse(output)}catch{answer=null}
+    if(!answer||typeof answer.reply!=="string")return res.status(502).json({error:"I couldn't prepare a reply. Please try again."});
+    const validIds=new Set(catalog.map(p=>p.id));
+    const productIds=Array.isArray(answer.productIds)?[...new Set(answer.productIds.filter(id=>Number.isSafeInteger(id)&&validIds.has(id)))].slice(0,3):[];
+    res.json({reply:answer.reply.slice(0,1800),productIds});
+  }catch(e){
+    console.error("Ask JUWAIRIA request failed:",e.name);
+    res.status(502).json({error:"The concierge is taking a moment. Please try again."});
+  }
+});
+
 app.get("/api/store-content",(_req,res)=>{const rows=db.prepare("SELECT key,value FROM store_content").all();res.json({content:Object.fromEntries(rows)});});
 
 app.get("/api/admin/layout",admin,(_req,res)=>{const row=db.prepare("SELECT value FROM store_content WHERE key='layout'").get();let layout={};try{layout=JSON.parse(row?.value||"{}")}catch{}res.json({layout});});
