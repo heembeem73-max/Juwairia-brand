@@ -572,18 +572,25 @@ $("#rep").onclick=()=>{tvv.currentTime=0;tvPlay()};tvv.dataset.src="";tvv.onende
 const ms=$("#ms");
 const say=(t,u,ps)=>{const d=document.createElement("div");d.className="m"+(u?" u":"");d.textContent=t;(ps||[]).forEach(p=>{const a=document.createElement("div");a.className="mp";a.style.cursor="pointer";a.innerHTML=`<div class="ph">${p.image_url?`<img src="${p.image_url}" alt="${p.n}" loading="lazy" style="width:100%;height:100%;object-fit:cover">`:`<span>${p.n}</span>`}</div><div>${p.n}${p.name_ar?`<br><span class="arn">${p.name_ar}</span>`:""}<br>${fmt(p.p)}<br><button data-qv="${p.id}" style="text-decoration:underline">View product</button> · <button data-add="${p.id}" style="text-decoration:underline">Add to bag</button></div>`;d.appendChild(a)});ms.appendChild(d);ms.scrollTop=1e9;return d};
 const hist=[];
+function renderAskSuggestions(items){
+  const box=$("#sg");box.innerHTML="";
+  (Array.isArray(items)?items:[]).slice(0,3).forEach(s=>{
+    const b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=()=>ask(s);box.appendChild(b);
+  });
+}
 async function ask(t){
-  say(t,1);hist.push({role:"user",content:t});const pending=say("Finding the best options for you…",0);
+  say(t,1);hist.push({role:"user",content:t});$("#sg").innerHTML="";const pending=say("Finding the best options for you…",0);
   try{
     const r=await fetch("/api/ask-juwairia",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:hist})});
     const j=await r.json().catch(()=>({}));
     pending.remove();
     if(!r.ok)throw new Error(j.error||"Please try again in a moment.");
     const reply=String(j.reply||"");say(reply,0,(j.productIds||[]).map(byId).filter(Boolean));hist.push({role:"assistant",content:reply});
+    renderAskSuggestions(j.suggestedPrompts);
     if(hist.length>20)hist.splice(0,hist.length-20);
-  }catch(e){pending.remove();say(e.message||"مش قادرة أوصل دلوقتي، جربي تاني بعد لحظة.",0)}
+  }catch(e){pending.remove();say(e.message||"مش قادرة أوصل دلوقتي، جربي تاني بعد لحظة.",0);renderAskSuggestions(["Show me another option","What would you pair it with?","Help me choose"])}
 }
-["I need something for every day","Gift for my sister","Pairs with Scarab Studs"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>ask(s);$("#sg").appendChild(b)});
+renderAskSuggestions(["Find me an everyday favourite","I need a cute gift idea","Show me something a little different"]);
 $("#cl").onclick=()=>{$("#cp").classList.add("o");$("#cl").style.display="none";if(!ms.children.length)say("Hiii, I’m JUWAIRIA. Let’s find you something pretty!")};
 $("#cx").onclick=()=>{$("#cp").classList.remove("o");$("#cl").style.display=""};
 $("#cf").onsubmit=e=>{e.preventDefault();const v=$("#ci").value.trim();if(v){$("#ci").value="";ask(v)}};
