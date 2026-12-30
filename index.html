@@ -584,7 +584,7 @@ async function ask(t){
   }catch(e){pending.remove();say(e.message||"مش قادرة أوصل دلوقتي، جربي تاني بعد لحظة.",0)}
 }
 ["I need something for every day","Gift for my sister","Pairs with Scarab Studs"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>ask(s);$("#sg").appendChild(b)});
-$("#cl").onclick=()=>{$("#cp").classList.add("o");$("#cl").style.display="none";if(!ms.children.length)say("Heyyy! I’m JUWAIRIA 🤎 What are we feeling today?")};
+$("#cl").onclick=()=>{$("#cp").classList.add("o");$("#cl").style.display="none";if(!ms.children.length)say("Hiii, I’m JUWAIRIA. Let’s find you something pretty!")};
 $("#cx").onclick=()=>{$("#cp").classList.remove("o");$("#cl").style.display=""};
 $("#cf").onsubmit=e=>{e.preventDefault();const v=$("#ci").value.trim();if(v){$("#ci").value="";ask(v)}};
 const TAR={"Shop by category":"تسوّقي حسب الفئة","New arrivals":"وصل حديثاً","The Nefertari Edit":"مجموعة نفرتاري","Best sellers":"الأكثر مبيعاً","Shop her look":"تسوّقي إطلالتها","Summer 26’":"صيف ٢٦","Stories":"حكايات","Our story":"حكايتنا","Stay close":"خليكي قريبة","Shop all":"كل القطع"};
