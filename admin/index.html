@@ -570,6 +570,28 @@ body{min-width:320px;overflow-x:hidden}
   #app>.main>#content{display:block}
 }
 
+
+/* Keep the actual page body centered after any sidebar navigation */
+@media (min-width:761px){
+  #app>.main{display:flex!important;flex-direction:column!important;align-items:center!important}
+  #app>.main>.top,
+  #app>.main>#content{
+    width:100%!important;
+    max-width:1180px!important;
+    margin-left:auto!important;
+    margin-right:auto!important;
+    align-self:center!important;
+  }
+  #app>.main>#content{min-width:0!important}
+  #app>.main>#content>*{
+    box-sizing:border-box!important;
+    max-width:100%!important;
+    margin-left:auto!important;
+    margin-right:auto!important;
+  }
+  #app>.main>#content .tablewrap{max-width:100%!important}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
