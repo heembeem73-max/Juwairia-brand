@@ -547,6 +547,20 @@ body{min-width:320px;overflow-x:hidden}
  .modalbox .actions>*{flex:1 1 auto}
 }
 
+
+/* Final layout guard: keep every admin page clear of the fixed sidebar */
+@media (min-width:761px){
+  #app.shell{display:block!important;position:relative!important;min-height:100vh;min-height:100dvh}
+  #app>.side{position:fixed!important;inset:0 auto 0 0!important;width:270px!important;height:100vh!important;height:100dvh!important;z-index:100!important;transform:none!important}
+  #app>.main{position:relative!important;display:block!important;box-sizing:border-box!important;margin:0 0 0 270px!important;width:calc(100% - 270px)!important;max-width:none!important;min-width:0!important; padding-left:clamp(18px,2.5vw,42px)!important;padding-right:clamp(18px,2.5vw,42px)!important;overflow-x:clip}
+  #app>#content{min-width:0!important;width:100%!important;max-width:100%!important}
+}
+@media (max-width:760px){
+  #app.shell{display:block!important}
+  #app>.side{position:relative!important;inset:auto!important;width:100%!important;height:auto!important;z-index:10!important}
+  #app>.main{position:relative!important;margin:0!important;width:100%!important;max-width:100%!important;min-width:0!important}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
