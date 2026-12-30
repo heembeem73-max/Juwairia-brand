@@ -336,6 +336,10 @@ footer.ft{padding-top:60px;padding-bottom:62px}
 .hero-managed .hero-prev{left:18px}.hero-managed .hero-next{right:18px}
 @media(max-width:600px){.hero.hero-managed{height:var(--hero-mobile-height,76vh)}.hero-managed .hero-copy{padding:24px 20px 54px}.hero-managed .hero-frame:after{background:linear-gradient(0deg,#0009,transparent 85%)}}
 
+
+/* Desktop hero extension: apply to both legacy and admin-managed hero layouts. */
+@media(min-width:601px){main#top > .hero{height:140vh!important;min-height:140vh!important}}
+@media(max-width:600px){main#top > .hero{height:90vh!important;min-height:90vh!important}}
 </style></head><body>
 <div class="bar">Free delivery in Cairo and Giza on orders over EGP 1,500</div>
 <header id="hd"><div class="nav"><a class="logo" href="#top">JUWAIRIA</a>
