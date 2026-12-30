@@ -561,6 +561,15 @@ body{min-width:320px;overflow-x:hidden}
   #app>.main{position:relative!important;margin:0!important;width:100%!important;max-width:100%!important;min-width:0!important}
 }
 
+
+/* Center admin page content within the right-hand workspace */
+@media (min-width:761px){
+  #app>.main{padding-left:clamp(34px,4vw,76px)!important;padding-right:clamp(34px,4vw,76px)!important}
+  #app>.main>.top,
+  #app>.main>#content{width:100%!important;max-width:1240px!important;margin-left:auto!important;margin-right:auto!important}
+  #app>.main>#content{display:block}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
