@@ -380,7 +380,7 @@ footer.ft{padding-top:60px;padding-bottom:62px}
 <aside class="drawer" id="dr" aria-label="Panel"><div style="display:flex;justify-content:space-between;font:400 28px var(--serif)"><span id="dt">Bag</span><button id="dx">Close</button></div><div class="body" id="db"></div><div id="df"></div></aside>
 <div class="modal" id="qv"><div class="mb" id="qb"></div></div>
 <div class="chat"><button class="launch" id="cl">Ask JUWAIRIA</button></div>
-<div class="cp" id="cp"><div class="ch"><span>Ask JUWAIRIA <small class="arn">اسألي جويرية</small></span><button id="cx" aria-label="Close">×</button></div><div class="msgs" id="ms"></div><div class="sug" id="sg"></div><form class="cf" id="cf"><input id="ci" placeholder="اسأليني أي حاجة…" aria-label="Message"><button class="btn dk" style="padding:0 20px">Send</button></form></div>
+<div class="cp" id="cp"><div class="ch"><span>Ask JUWAIRIA <small>Personal shopping assistant</small></span><button id="cx" aria-label="Close">×</button></div><div class="msgs" id="ms"></div><div class="sug" id="sg"></div><form class="cf" id="cf"><input id="ci" placeholder="Ask me anything…" aria-label="Message"><button class="btn dk" style="padding:0 20px">Send</button></form></div>
 <div class="modal" id="sm"><div class="mb" style="grid-template-columns:1fr;max-width:460px;text-align:center"><button class="x" id="smx" aria-label="Close">×</button><div id="smb"></div><div id="sst" style="display:flex;gap:8px;justify-content:center;margin-top:14px"><button class="chip on" data-st="midnight">Midnight</button><button class="chip" data-st="ivory">Ivory</button><button class="chip" data-st="cocoa">Cocoa</button></div><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px"><button class="btn dk" id="smd">Download</button><button class="btn" id="smh">Share</button></div><p style="font-size:12px;color:var(--g);margin:12px 0 0">1080 × 1920, made for Instagram Stories.</p></div></div><div class="toast" id="ts"></div><div id="gate" aria-hidden="true"><i></i><i></i></div>
 <script>
 const P=[
@@ -573,7 +573,7 @@ const ms=$("#ms");
 const say=(t,u,ps)=>{const d=document.createElement("div");d.className="m"+(u?" u":"");d.textContent=t;(ps||[]).forEach(p=>{const a=document.createElement("div");a.className="mp";a.style.cursor="pointer";a.innerHTML=`<div class="ph">${p.image_url?`<img src="${p.image_url}" alt="${p.n}" loading="lazy" style="width:100%;height:100%;object-fit:cover">`:`<span>${p.n}</span>`}</div><div>${p.n}${p.name_ar?`<br><span class="arn">${p.name_ar}</span>`:""}<br>${fmt(p.p)}<br><button data-qv="${p.id}" style="text-decoration:underline">View product</button> · <button data-add="${p.id}" style="text-decoration:underline">Add to bag</button></div>`;d.appendChild(a)});ms.appendChild(d);ms.scrollTop=1e9;return d};
 const hist=[];
 async function ask(t){
-  say(t,1);hist.push({role:"user",content:t});const pending=say("جويرية بتفكر في أفضل اختيار ليكي…",0);
+  say(t,1);hist.push({role:"user",content:t});const pending=say("Finding the best options for you…",0);
   try{
     const r=await fetch("/api/ask-juwairia",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:hist})});
     const j=await r.json().catch(()=>({}));
@@ -584,7 +584,7 @@ async function ask(t){
   }catch(e){pending.remove();say(e.message||"مش قادرة أوصل دلوقتي، جربي تاني بعد لحظة.",0)}
 }
 ["I need something for every day","Gift for my sister","Pairs with Scarab Studs"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>ask(s);$("#sg").appendChild(b)});
-$("#cl").onclick=()=>{$("#cp").classList.add("o");$("#cl").style.display="none";if(!ms.children.length)say("أهلاً بيكي. أنا جويرية. قوليلي بتدوري على إيه، وأنا أختارلك.")};
+$("#cl").onclick=()=>{$("#cp").classList.add("o");$("#cl").style.display="none";if(!ms.children.length)say("Hello! I’m JUWAIRIA, your personal shopping assistant. What are you looking for today?")};
 $("#cx").onclick=()=>{$("#cp").classList.remove("o");$("#cl").style.display=""};
 $("#cf").onsubmit=e=>{e.preventDefault();const v=$("#ci").value.trim();if(v){$("#ci").value="";ask(v)}};
 const TAR={"Shop by category":"تسوّقي حسب الفئة","New arrivals":"وصل حديثاً","The Nefertari Edit":"مجموعة نفرتاري","Best sellers":"الأكثر مبيعاً","Shop her look":"تسوّقي إطلالتها","Summer 26’":"صيف ٢٦","Stories":"حكايات","Our story":"حكايتنا","Stay close":"خليكي قريبة","Shop all":"كل القطع"};
