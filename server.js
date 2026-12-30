@@ -65,7 +65,8 @@ app.post("/api/ask-juwairia",askLimiter,async(req,res)=>{
     "Keep replies concise, warm and human. Don't repeatedly introduce yourself or call yourself a personal shopping assistant. Never pressure the shopper to buy.",
     "Use ONLY the supplied live catalogue for product names, IDs, prices, materials, availability and descriptions. Never invent products, discounts, stock status, delivery promises, policies or specifications. If something is not in the catalogue, say you don't have confirmed information.",
     "Recommend only products from the catalogue. Include product IDs in productIds only when you genuinely mention or recommend those exact catalogue items. Never invent an ID.",
-    "Return ONLY a valid JSON object with exactly two keys: reply (string) and productIds (array of integer IDs). No markdown fences."
+    "After every reply, suggest exactly 3 short follow-up prompts in suggestedPrompts. Make them feel like natural next things this shopper might ask, based on the latest user message and the conversation topic. Keep them specific, varied, cute and useful; never repeat the current or previous suggested prompts. If the shopper changes topic, change the suggestions to match. Each suggestion should be a short clickable phrase, not a full sentence where possible.",
+    "Return ONLY a valid JSON object with exactly three keys: reply (string), productIds (array of integer IDs), and suggestedPrompts (array of exactly 3 strings). No markdown fences."
   ].join("\n");
   const input=[{role:"user",content:"LIVE JUWAIRIA PRODUCT CATALOGUE (authoritative data):\n"+JSON.stringify(catalog)},...clean];
   try{
@@ -85,7 +86,8 @@ app.post("/api/ask-juwairia",askLimiter,async(req,res)=>{
     if(!answer||typeof answer.reply!=="string")return res.status(502).json({error:"I couldn't prepare a reply. Please try again."});
     const validIds=new Set(catalog.map(p=>p.id));
     const productIds=Array.isArray(answer.productIds)?[...new Set(answer.productIds.filter(id=>Number.isSafeInteger(id)&&validIds.has(id)))].slice(0,3):[];
-    res.json({reply:answer.reply.slice(0,1800),productIds});
+    const suggestedPrompts=Array.isArray(answer.suggestedPrompts)?answer.suggestedPrompts.filter(x=>typeof x==="string").map(x=>x.trim().slice(0,72)).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).slice(0,3):[];
+    res.json({reply:answer.reply.slice(0,1800),productIds,suggestedPrompts});
   }catch(e){
     console.error("Ask JUWAIRIA request failed:",e.name);
     res.status(502).json({error:"The concierge is taking a moment. Please try again."});
