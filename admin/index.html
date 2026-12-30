@@ -482,6 +482,71 @@ button.merch-product-card.is-selected{background:#eef4ff;color:#172b4d;border:2p
 
 .layout-rows{display:grid;gap:9px;margin-top:20px}.layout-row{display:grid;grid-template-columns:28px 34px minmax(120px,1fr) 90px auto auto auto;gap:9px;align-items:center;padding:11px 13px;border:1px solid #dce5f2;border-radius:10px;background:#f9fbff}.layout-row.dragging{opacity:.45}.layout-row.drag-over{border:2px dashed #245bd5;background:#edf4ff}.layout-grip{font-size:23px;color:#7890b6;cursor:grab;text-align:center}.layout-index{width:28px;height:28px;border-radius:8px;background:#e8efff;color:#315fc2;display:grid;place-items:center;font-weight:800}.layout-state{font-size:12px;color:#187348;font-weight:800}.layout-state.is-hidden{color:#b04454}.layout-row button{padding:9px 12px;font-size:12px}@media(max-width:700px){.layout-row{grid-template-columns:24px 28px minmax(90px,1fr) auto;gap:6px}.layout-row .layout-state{display:none}.layout-row button{padding:8px}.layout-row [data-layout-toggle]{grid-column:3/5}}
 
+
+/* Global admin page and dialog responsiveness */
+html{min-width:320px;scrollbar-gutter:stable}
+body{min-width:320px;overflow-x:hidden}
+.shell{min-height:100vh;min-height:100dvh;grid-template-columns:230px minmax(0,1fr)}
+.main{min-width:0;width:100%;max-width:1600px;padding:clamp(16px,2.4vw,38px) clamp(14px,3vw,42px)}
+#content{min-width:0;width:100%;max-width:100%}
+#content>*{min-width:0;max-width:100%}
+.panel,.stat,.growth-card,.growth-intro{min-width:0;max-width:100%}
+.panel{overflow-wrap:anywhere}
+.tablewrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+.tablewrap table{width:100%}
+#content input,#content select,#content textarea{max-width:100%;min-width:0}
+#content form{min-width:0;max-width:100%}
+#content img,#content video{max-width:100%;height:auto}
+#content [style*="grid-template-columns"]{min-width:0}
+.modal{z-index:10000;position:fixed;inset:0;display:grid;place-items:start center;overflow-y:auto;overflow-x:hidden;padding:clamp(8px,2vh,20px);overscroll-behavior:contain}
+.modalbox{width:min(920px,calc(100vw - 24px));max-width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:0 auto;padding:clamp(16px,2.2vw,26px)}
+.modalhead{position:sticky;top:0;z-index:2;background:#fff;padding:2px 0 8px;gap:12px}
+.modalhead h2{min-width:0;overflow-wrap:anywhere}
+.modalbox form{min-width:0;max-width:100%}
+.modalbox .field{min-width:0}
+.modalbox .field input,.modalbox .field select,.modalbox .field textarea{width:100%;min-width:0;max-width:100%}
+.modalbox .actions{display:flex;flex-wrap:wrap;gap:9px}
+@media(max-width:1050px){
+ .shell{grid-template-columns:205px minmax(0,1fr)}
+ .main{padding:22px 20px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .growth-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .shell{display:block}
+ .side{position:relative;top:auto;width:100%;height:auto;max-height:none;overflow:visible;padding:12px 14px}
+ .brand{font-size:24px;padding:5px 8px 12px}
+ .nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;padding:2px 0 7px;scrollbar-width:thin}
+ .navlabel,.growth-head{flex:0 0 auto;padding:10px 7px;margin:0;font-size:10px}
+ .nav button{flex:0 0 auto;white-space:nowrap;padding:10px}
+ .sidefoot{display:none}
+ .main{padding:16px 12px;margin:0}
+ .top{align-items:flex-start;flex-wrap:wrap;margin-bottom:18px;padding-bottom:15px}
+ .top h1{font-size:25px;overflow-wrap:anywhere}
+ .top>div{min-width:0}
+ .panel{padding:14px;border-radius:11px}
+ .toolbar{align-items:stretch}
+ .toolbar h2{font-size:20px}
+ .toolbar>.actions{width:100%;flex-wrap:wrap}
+ .toolbar .search{flex:1 1 150px;width:auto!important}
+ .stats,.growth-grid,.growth-kpis,.dash-grid{grid-template-columns:1fr}
+ .tablewrap table{min-width:620px}
+ .modal{padding:8px;place-items:start center}
+ .modalbox{width:100%;max-height:calc(100dvh - 16px);padding:15px!important;border-radius:10px}
+ .modalbox #productForm{grid-template-columns:1fr!important}
+ .modalbox #productForm .field,.modalbox #productForm .actions,.modalbox #productForm #profitPreview,.modalbox #productForm #formError{grid-column:1!important}
+ .modalbox #productForm .field:nth-of-type(n){grid-column:1!important}
+ .modalbox #modalTitle{font-size:25px!important}
+ .modalbox .field input,.modalbox .field select,.modalbox .field textarea{font-size:16px}
+}
+@media(max-width:420px){
+ .main{padding:12px 9px}
+ .panel{padding:11px}
+ .top h1{font-size:22px}
+ .modalbox{padding:12px!important}
+ .modalbox .actions>*{flex:1 1 auto}
+}
+
 </style></head><body>
 <div id="loginView" class="login"><div class="panel"><div class="eyebrow">Private workspace</div><h1>JUWAIRIA Admin</h1><p class="muted">Local development workspace · no password required.</p><p class="muted">Opening your local management workspace…</p></div></div>
 
