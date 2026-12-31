@@ -481,10 +481,10 @@ EM:["The Drifter","Free, with excellent taste.","You wander, never carelessly. Y
 EI:["The Firebrand","Experiments, loudly.","You change your mind in public and look unfairly good doing it. You layer, clash, escalate, then somehow add a cuff. Fashion week should be sending you invitations.","If it clashes, you're onto something."],
 ER:["The Bohemian","Treasures from everywhere, each with a story.","Your style is a scrapbook worn on the body. Every mismatched ring has a meeting behind it and every stacked chain a person. You make sentiment look effortless and slightly rebellious.","Wear your whole life, a little at a time."]};
 const KEYS=Object.keys(RES);
-let qi=0,sc={M:0,I:0,R:0,E:0},quizRes=null,lock=false;
-const qk=()=>Object.keys(sc).sort((a,b)=>sc[b]-sc[a]||"MIRE".indexOf(a)-"MIRE".indexOf(b));
+let qi=0,sc={M:0,I:0,R:0,E:0},answers=[],quizRes=null,lock=false;
+const qk=()=>Object.keys(sc).sort((a,b)=>sc[b]-sc[a]||(answers.lastIndexOf(b)-answers.lastIndexOf(a))||"MIRE".indexOf(a)-"MIRE".indexOf(b));
 function outcome(){const o=qk(),p=o[0],pure=sc[p]>=5,key=pure?p+"!":p+o[1];return{key,p,s:pure?p:o[1],pure,no:KEYS.indexOf(key)+1,order:o,d:RES[key]}}
-function qStart(){qi=0;sc={M:0,I:0,R:0,E:0};quizRes=null;lock=false;qShow()}
+function qStart(){qi=0;sc={M:0,I:0,R:0,E:0};answers=[];quizRes=null;lock=false;qShow()}
 const prog=()=>`<div class="prog" style="grid-template-columns:repeat(${Q.length},1fr)">${Q.map((_,i)=>`<b class="${i<qi?"d":i==qi?"c":""}"></b>`).join("")}</div>`;
 function qShow(){lock=false;
 if(qi>=Q.length){quizRes=outcome();return renderRes()}
