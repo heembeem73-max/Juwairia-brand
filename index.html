@@ -513,31 +513,35 @@ const g=x.createRadialGradient(-sz*.3,-sz*.3,1,0,0,sz*1.2);g.addColorStop(0,"#ff
 x.globalAlpha=.95;x.beginPath();
 if(k==="M"){x.arc(0,0,sz*.5,0,7)}else if(k==="I"){x.moveTo(0,-sz*1.1);x.lineTo(sz*.7,0);x.lineTo(0,sz*1.1);x.lineTo(-sz*.7,0);x.closePath()}else if(k==="R"){x.arc(0,0,sz*.8,0,7)}else{x.fillStyle=P_.b2;x.rect(-sz*.22,-sz*.9,sz*.44,sz*1.8)}
 x.fill();x.restore()}
-async function makeStory(){try{await document.fonts.load('500 100px "Cormorant Garamond"');await document.fonts.load('400 30px Jost')}catch(e){}
-const r=quizRes,[n,tag,por,man]=r.d,p=B[r.p],sd=B[r.s],P_=PAL[stStyle],W=1080,H=1920,cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d"),SER='"Cormorant Garamond",Georgia,serif',SAN='Jost,Helvetica,Arial,sans-serif';
+async function makeStory(){
+try{await document.fonts.load('500 100px "Cormorant Garamond"');await document.fonts.load('400 30px Jost')}catch(e){}
+const r=quizRes,[n,tag,por,man]=r.d,p=B[r.p],sd=B[r.s],P_=PAL[stStyle],W=1080,H=1920,cv=document.createElement("canvas");
+cv.width=W;cv.height=H;
+const x=cv.getContext("2d"),SER='"Cormorant Garamond",Georgia,serif',SAN='Jost,Helvetica,Arial,sans-serif';
 const sp=v=>{if("letterSpacing"in x)x.letterSpacing=v+"px"};
+const line=(y,alpha=.32)=>{x.save();x.strokeStyle=P_.ac;x.globalAlpha=alpha;x.lineWidth=1;x.beginPath();x.moveTo(104,y);x.lineTo(W-104,y);x.stroke();x.restore()};
+const wrapped=(txt,maxWidth,font,size,color,lh,maxLines=4)=>{x.font=font;x.fillStyle=color;x.textAlign="center";sp(0);const words=String(txt).split(/\s+/),rows=[];let row="";for(const word of words){const test=row?row+" "+word:word;if(x.measureText(test).width>maxWidth&&row){rows.push(row);row=word}else row=test}if(row)rows.push(row);rows.slice(0,maxLines).forEach((t,i)=>x.fillText(t,W/2,yBase+i*lh));return Math.min(rows.length,maxLines)};
 let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,P_.bg[0]);g.addColorStop(1,P_.bg[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
-const gl=x.createRadialGradient(W/2,470,20,W/2,470,640);gl.addColorStop(0,stStyle==="ivory"?"rgba(56,37,31,.10)":"rgba(233,210,170,.22)");gl.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=gl;x.fillRect(0,0,W,1200);
-x.textAlign="center";x.fillStyle=P_.tx;x.font='500 54px '+SER;sp(18);x.fillText("JUWAIRIA",W/2+9,120);sp(6);x.fillStyle=P_.sub;x.font='400 22px '+SAN;x.fillText(`PORTRAIT N\u00B0 ${String(r.no).padStart(2,"0")} OF ${KEYS.length}`,W/2+3,172);sp(0);
-/* the collar */
-const cx=W/2,cy=250,radii=[470,398,328,262];x.strokeStyle=P_.ac;x.globalAlpha=.22;x.lineWidth=1.5;radii.forEach(R=>{x.beginPath();x.arc(cx,cy,R,.03*Math.PI,.97*Math.PI);x.stroke()});x.globalAlpha=1;
-r.order.forEach((k,i)=>{const R=radii[i],cnt=Math.round(12+sc[k]/Q.length*40+(i==0?6:0));for(let j=0;j<cnt;j++){const a=Math.PI*(.04+.92*(j+.5)/cnt);bead(x,k,cx+Math.cos(a)*R,cy+Math.sin(a)*R,a,k==="R"?11:k==="I"?15:k==="M"?9:11,P_)}});
-const pg=x.createLinearGradient(cx-40,cy+262,cx+40,cy+400);pg.addColorStop(0,"#fff");pg.addColorStop(.4,P_.b1);pg.addColorStop(1,P_.b1);x.fillStyle=pg;x.beginPath();x.moveTo(cx,cy+300);x.bezierCurveTo(cx+62,cy+368,cx+54,cy+452,cx,cy+462);x.bezierCurveTo(cx-54,cy+452,cx-62,cy+368,cx,cy+300);x.fill();x.fillStyle="rgba(255,255,255,.55)";x.beginPath();x.ellipse(cx-16,cy+372,8,26,.15,0,7);x.fill();
-x.fillStyle=P_.sub;x.font='400 20px '+SAN;sp(5);x.fillText("YOUR COLLAR, MADE FROM YOUR ANSWERS",W/2+2,cy+520);sp(0);
-/* name */
-x.fillStyle=P_.sub;x.font='400 30px '+SAN;sp(10);x.fillText("YOU ARE",W/2+5,1000);sp(0);
-let fs=150;x.fillStyle=P_.tx;x.font='500 '+fs+'px '+SER;sp(4);while(x.measureText(n.toUpperCase()).width>930&&fs>70){fs-=6;x.font='500 '+fs+'px '+SER}x.fillText(n.toUpperCase(),W/2+2,1000+fs+8);sp(0);
-x.fillStyle=P_.ac;x.font='italic 400 54px '+SER;wrap(x,tag,900).forEach((l,i)=>x.fillText(l,W/2,1000+fs+86+i*60));
-let y=1000+fs+190;x.fillStyle=P_.tx;x.globalAlpha=.9;x.font='300 34px '+SAN;wrap(x,por.split(". ")[0]+".",820).slice(0,3).forEach(l=>{x.fillText(l,W/2,y);y+=50});x.globalAlpha=1;
-/* three facts */
-const cols=[["SIGNATURE",p.items[0]],["YOUR HOUR",(r.pure?p:sd).place.replace(/^an? |^the /,"")],["MANTRA",""]];
-y=Math.max(y+70,1440);x.strokeStyle=P_.ac;x.globalAlpha=.35;x.lineWidth=1;x.beginPath();x.moveTo(120,y);x.lineTo(W-120,y);x.stroke();x.globalAlpha=1;
-const fx=[210,540,870];[["SIGNATURE",p.items[0]],["YOUR HOUR",p.hour.replace(/^the /,"")],["AFTER DARK",sd.items[0]]].forEach((c,i)=>{x.fillStyle=P_.sub;x.font='400 20px '+SAN;sp(5);x.fillText(c[0],fx[i]+2,y+52);sp(0);x.fillStyle=P_.tx;x.font='italic 400 31px '+SER;wrap(x,c[1],300).slice(0,2).forEach((l,j)=>x.fillText(l,fx[i],y+98+j*38))});
-y+=212;x.fillStyle=P_.ac;x.font='italic 400 42px '+SER;wrap(x,"\u201C"+man+"\u201D",820).slice(0,2).forEach(l=>{x.fillText(l,W/2,y);y+=54});
-/* composition */
-const bw=190,bx=W/2-(r.order.length*bw)/2;r.order.forEach((k,i)=>{const X=bx+i*bw+bw/2;x.fillStyle=P_.tx;x.font='500 30px '+SER;x.fillText(pct(k)+"%",X,1790);x.fillStyle=P_.sub;x.font='400 17px '+SAN;sp(4);x.fillText(B[k].n.toUpperCase(),X+2,1818);sp(0)});
-x.fillStyle=P_.tx;x.font='400 28px '+SAN;sp(8);x.fillText("@JUWAIRIA",W/2+4,1880);sp(0);
-return cv}
+const halo=x.createRadialGradient(W/2,520,20,W/2,520,650);halo.addColorStop(0,stStyle==="ivory"?"rgba(56,37,31,.09)":"rgba(233,210,170,.16)");halo.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=halo;x.fillRect(0,0,W,1250);
+x.strokeStyle=P_.ac;x.globalAlpha=.38;x.lineWidth=1;x.strokeRect(42,42,W-84,H-84);x.globalAlpha=1;
+x.textAlign="center";x.fillStyle=P_.tx;x.font='500 62px '+SER;sp(19);x.fillText("JUWAIRIA",W/2+9,150);sp(0);
+x.fillStyle=P_.sub;x.font='400 21px '+SAN;sp(6);x.fillText("WHO ARE YOU, BY JUWAIRIA?",W/2+3,205);sp(0);
+line(250,.45);
+x.fillStyle=P_.ac;x.font='400 24px '+SAN;sp(7);x.fillText("YOUR PERSONALITY PORTRAIT",W/2+3,330);sp(0);
+x.fillStyle=P_.sub;x.font='400 23px '+SAN;sp(5);x.fillText("PORTRAIT N° "+String(r.no).padStart(2,"0")+"  /  "+KEYS.length,W/2+2,390);sp(0);
+let fs=142;x.fillStyle=P_.tx;x.font='500 '+fs+'px '+SER;while(x.measureText(n.toUpperCase()).width>900&&fs>76){fs-=4;x.font='500 '+fs+'px '+SER}x.fillText(n.toUpperCase(),W/2,590);
+x.fillStyle=P_.ac;x.font='italic 400 48px '+SER;wrapped(tag,850,'italic 400 48px '+SER,48,P_.ac,62,2);
+let y=790;x.fillStyle=P_.tx;wrapped(por,820,'400 31px '+SAN,31,P_.tx,49,4);yBase=0;
+x.textAlign="center";x.fillStyle=P_.sub;x.font='400 20px '+SAN;sp(6);x.fillText("YOUR BLEND",W/2+3,1040);sp(0);
+r.order.forEach((k,i)=>{const yy=1110+i*76,percent=pct(k),xx=190,ww=700;x.textAlign="left";x.fillStyle=P_.tx;x.font='400 26px '+SER;x.fillText(B[k].n,xx,yy);x.textAlign="right";x.font='400 22px '+SAN;x.fillStyle=P_.sub;x.fillText(percent+"%",W-190,yy);x.fillStyle="rgba(255,255,255,.13)";x.fillRect(xx,yy+17,ww,5);x.fillStyle=P_.ac;x.fillRect(xx,yy+17,ww*percent/100,5)});
+line(1460,.4);
+const facts=[["YOUR SIGNATURE",p.items[0]],["YOUR HOUR",p.hour.replace(/^the /,"")],["AFTER DARK",sd.items[0]]];
+facts.forEach((c,i)=>{const xx=190+i*350;x.textAlign="center";x.fillStyle=P_.sub;x.font='400 18px '+SAN;sp(4);x.fillText(c[0],xx+170,1530);sp(0);x.fillStyle=P_.tx;x.font='italic 400 30px '+SER;const words=wrap(x,c[1],300);words.slice(0,2).forEach((t,j)=>x.fillText(t,xx+170,1580+j*38))});
+line(1660,.4);
+x.textAlign="center";x.fillStyle=P_.ac;x.font='italic 400 40px '+SER;const mw=wrap(x,"“"+man+"”",850);mw.slice(0,2).forEach((t,i)=>x.fillText(t,W/2,1740+i*52));
+x.fillStyle=P_.sub;x.font='400 22px '+SAN;sp(6);x.fillText("@JUWAIRIA.EG",W/2+3,1845);sp(0);
+return cv
+}
 async function drawSt(){$("#smb").innerHTML='<p style="margin:60px 0">Designing your story\u2026</p>';stCv=await makeStory();stCv.className="stc";$("#smb").innerHTML="";$("#smb").appendChild(stCv)}
 async function openStory(){$("#sm").classList.add("o");$("#dim").classList.add("o");await drawSt()}
 const closeSm=()=>{$("#sm").classList.remove("o");if(!$("#qv").classList.contains("o")&&!$("#dr").classList.contains("o"))$("#dim").classList.remove("o")};
