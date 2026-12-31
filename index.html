@@ -532,8 +532,13 @@ x.strokeStyle=gold;x.lineWidth=2;x.beginPath();x.moveTo(470,285);x.lineTo(610,28
 center("YOUR PERSONALITY",385,'400 20px '+SAN,brown,6);
 const nameFont=fit(n.toUpperCase(),900,'500 160px '+SER);
 center(n.toUpperCase(),620,nameFont,ink);
-const tagFont=fit(tag,850,'italic 400 48px '+SER);
+const tagFont=fit(tag,790,'italic 400 46px '+SER);
+x.save();x.font=tagFont;const tagW=Math.min(850,x.measureText(tag).width+86),tagH=76,tagX=(W-tagW)/2,tagY=658;
+x.fillStyle="#eeeae3";x.beginPath();x.roundRect(tagX,tagY,tagW,tagH,38);x.fill();
+x.restore();
 center(tag,710,tagFont,brown);
+// tiny hand-drawn heart: a quiet, playful signature detail
+x.save();x.translate(540,765);x.scale(.72,.72);x.strokeStyle=gold;x.lineWidth=2.5;x.lineCap="round";x.beginPath();x.moveTo(0,12);x.bezierCurveTo(-42,-18,-31,-48,0,-24);x.bezierCurveTo(31,-48,42,-18,0,12);x.stroke();x.restore();
 const descFont='400 30px '+SAN;
 const descRows=block(por,825,790,descFont,ink,48,4);
 // Keep the lower content anchored to the actual description length.
