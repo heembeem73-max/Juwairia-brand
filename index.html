@@ -515,36 +515,38 @@ if(k==="M"){x.arc(0,0,sz*.5,0,7)}else if(k==="I"){x.moveTo(0,-sz*1.1);x.lineTo(s
 x.fill();x.restore()}
 async function makeStory(){
 try{await document.fonts.load('500 100px "Cormorant Garamond"');await document.fonts.load('400 30px Jost')}catch(e){}
-const r=quizRes,[n,tag,por,man]=r.d,p=B[r.p],P_=PAL[stStyle],W=1080,H=1920,cv=document.createElement("canvas");
+const r=quizRes,[n,tag,por,man]=r.d,p=B[r.p],W=1080,H=1920,cv=document.createElement("canvas");
 cv.width=W;cv.height=H;
 const x=cv.getContext("2d"),SER='"Cormorant Garamond",Georgia,serif',SAN='Jost,Helvetica,Arial,sans-serif';
+const ink="#171717",brown="#38251F",muted="#77716d",paper="#f7f5f1",gold="#a58a62";
+const fit=(t,max,font)=>{let z=parseFloat(font.match(/[0-9.]+px/)[0]);x.font=font;while(x.measureText(t).width>max&&z>20){z-=2;font=font.replace(/[0-9.]+px/,z+"px");x.font=font}return font};
 const center=(t,y,font,color,spacing=0)=>{x.save();x.textAlign="center";x.font=font;x.fillStyle=color;if("letterSpacing"in x)x.letterSpacing=spacing+"px";x.fillText(t,W/2,y);x.restore()};
-const lines=(t,max,font)=>{x.font=font;const out=[];let row="";String(t).split(/\\s+/).forEach(w=>{const z=row?row+" "+w:w;if(x.measureText(z).width>max&&row){out.push(row);row=w}else row=z});if(row)out.push(row);return out};
-const textBlock=(t,y,max,font,color,lh,limit)=>{const a=lines(t,max,font).slice(0,limit);x.save();x.textAlign="center";x.font=font;x.fillStyle=color;a.forEach((v,i)=>x.fillText(v,W/2,y+i*lh));x.restore()};
-let g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,P_.bg[0]);g.addColorStop(1,P_.bg[1]);x.fillStyle=g;x.fillRect(0,0,W,H);
-// soft editorial paper glow
-const glow=x.createRadialGradient(540,790,20,540,790,670);glow.addColorStop(0,P_.glow);glow.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=glow;x.fillRect(0,0,W,H);
-// delicate organic frame and oversized rings
-x.save();x.strokeStyle=P_.ac;x.globalAlpha=.48;x.lineWidth=2;x.beginPath();x.roundRect(48,48,984,1824,34);x.stroke();x.globalAlpha=.2;x.lineWidth=3;x.beginPath();x.ellipse(540,770,390,460,-.16,0,Math.PI*2);x.stroke();x.beginPath();x.ellipse(540,770,350,420,.18,0,Math.PI*2);x.stroke();x.restore();
-// tiny four-point stars
-const star=(cx,cy,r)=>{x.save();x.translate(cx,cy);x.fillStyle=P_.ac;x.globalAlpha=.8;x.beginPath();x.moveTo(0,-r);x.quadraticCurveTo(r*.12,-r*.12,r,0);x.quadraticCurveTo(r*.12,r*.12,0,r);x.quadraticCurveTo(-r*.12,r*.12,-r,0);x.quadraticCurveTo(-r*.12,-r*.12,0,-r);x.fill();x.restore()};
-star(180,370,18);star(900,480,12);star(230,1130,10);star(860,1260,17);
-center("JUWAIRIA",150,'500 62px '+SER,P_.tx,15);
-center("A LITTLE PORTRAIT OF YOU",205,'400 20px '+SAN,P_.sub,5);
-center("YOUR JUWAIRIA TYPE",355,'400 22px '+SAN,P_.ac,7);
-let fs=166;x.font='500 '+fs+'px '+SER;while(x.measureText(n.toUpperCase()).width>850&&fs>88){fs-=4;x.font='500 '+fs+'px '+SER}
-center(n.toUpperCase(),625,'500 '+fs+'px '+SER,P_.tx,1);
-center(tag,715,'italic 400 48px '+SER,P_.ac);
-textBlock(por,820,760,'400 29px '+SAN,P_.tx,45,3);
-// little decorative flower / jewel mark
-x.save();x.translate(540,1050);x.strokeStyle=P_.ac;x.globalAlpha=.8;x.lineWidth=2;for(let i=0;i<8;i++){x.rotate(Math.PI/4);x.beginPath();x.ellipse(0,-35,13,32,0,0,Math.PI*2);x.stroke()}x.beginPath();x.arc(0,0,9,0,Math.PI*2);x.fillStyle=P_.ac;x.fill();x.restore();
-center("YOUR SIGNATURE",1190,'400 19px '+SAN,P_.sub,5);
-textBlock(p.items[0],1250,760,'italic 400 43px '+SER,P_.tx,52,2);
-x.save();x.strokeStyle=P_.ac;x.globalAlpha=.55;x.lineWidth=1;x.beginPath();x.moveTo(270,1400);x.lineTo(810,1400);x.stroke();x.restore();
-center("A NOTE TO YOURSELF",1470,'400 19px '+SAN,P_.sub,5);
-textBlock("“"+man+"”",1550,790,'italic 400 47px '+SER,P_.tx,62,3);
-center("WHO ARE YOU, BY JUWAIRIA?",1770,'400 18px '+SAN,P_.sub,4);
-center("@JUWAIRIA.EG",1825,'500 24px '+SAN,P_.ac,5);
+const wrap=(t,max,font)=>{x.font=font;const out=[];let row="";String(t).trim().split(/\s+/).forEach(w=>{const z=row?row+" "+w:w;if(x.measureText(z).width>max&&row){out.push(row);row=w}else row=z});if(row)out.push(row);return out};
+const block=(t,y,max,font,color,lh,limit)=>{const rows=wrap(t,max,font).slice(0,limit);x.save();x.textAlign="center";x.font=font;x.fillStyle=color;rows.forEach((v,i)=>x.fillText(v,W/2,y+i*lh));x.restore();return rows.length};
+x.fillStyle=paper;x.fillRect(0,0,W,H);
+// restrained brand frame — no decorative AI-style ornaments
+x.strokeStyle="#d8d2c9";x.lineWidth=1;x.strokeRect(54,54,972,1812);
+center("JUWAIRIA",158,'500 66px '+SER,ink,13);
+center("WHO ARE YOU, BY JUWAIRIA?",218,'400 19px '+SAN,muted,4);
+x.strokeStyle=gold;x.lineWidth=2;x.beginPath();x.moveTo(470,285);x.lineTo(610,285);x.stroke();
+center("YOUR PERSONALITY",385,'400 20px '+SAN,brown,6);
+const nameFont=fit(n.toUpperCase(),900,'500 160px '+SER);
+center(n.toUpperCase(),620,nameFont,ink);
+const tagFont=fit(tag,850,'italic 400 48px '+SER);
+center(tag,710,tagFont,brown);
+const descFont='400 30px '+SAN;
+const descRows=block(por,825,790,descFont,ink,48,4);
+// Keep the lower content anchored to the actual description length.
+const sigY=Math.max(1110,825+descRows*48+105);
+x.strokeStyle="#d8d2c9";x.lineWidth=1;x.beginPath();x.moveTo(190,sigY-70);x.lineTo(890,sigY-70);x.stroke();
+center("YOUR SIGNATURE",sigY,'400 18px '+SAN,muted,5);
+const sigFont=fit(p.items[0],780,'italic 400 42px '+SER);
+const sigRows=block(p.items[0],sigY+82,780,sigFont,brown,54,2);
+const noteY=Math.max(1500,sigY+82+sigRows*54+115);
+center("A NOTE TO YOURSELF",noteY,'400 18px '+SAN,muted,5);
+const mantraFont='italic 400 43px '+SER;
+block("“"+man+"”",noteY+85,790,mantraFont,ink,58,3);
+center("@JUWAIRIA.EG",1808,'500 23px '+SAN,brown,5);
 return cv
 }
 async function drawSt(){$("#smb").innerHTML='<p style="margin:60px 0">Designing your story\u2026</p>';stCv=await makeStory();stCv.className="stc";$("#smb").innerHTML="";$("#smb").appendChild(stCv)}
